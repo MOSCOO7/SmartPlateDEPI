@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "229407642692",
+    "project_id": "smartplate-1dfa5",
+    "storage_bucket": "smartplate-1dfa5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:229407642692:android:9b43106ca5f0f3df981811",
+        "android_client_info": {
+          "package_name": "com.smartplate.smartplate"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "229407642692-lm1ioeqg5or5287svc0f1u64n6iqe5oj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.smartplate.smartplate",
+            "certificate_hash": "d5accedcc4391ae3a963a8831d28f7c964419ea3"
+          }
+        },
+        {
+          "client_id": "229407642692-k4l0tgg00ifrc6rt8g0s49d4msm8cbf6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDT28MdapK2S_XXdeAQ8HN8rS4aj9jN8VE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "229407642692-k4l0tgg00ifrc6rt8g0s49d4msm8cbf6.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "229407642692-j9sb44qmtnop2p67mjahs801gagi1f80.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.smartplate.smartplate"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

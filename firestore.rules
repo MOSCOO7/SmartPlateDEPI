@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helper functions ----------
+
+    // True when the request comes from a signed-in user.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // True when the signed-in user's ID matches the {userId} in the path.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ---------- users/{userId} : profile ----------
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      // ---------- users/{userId}/meals/{mealId} ----------
+      // Rules do NOT pass down to subcollections automatically,
+      // so meals need their own match block.
+      match /meals/{mealId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ---------- foods/{foodId} : shared food list ----------
+    match /foods/{foodId} {
+      // Any signed-in user can read foods.
+      allow read: if isSignedIn();
+      // Nobody can change foods from the app. Add/edit them in the
+      // Firebase console or with the Admin SDK (those skip these rules).
+      allow write: if false;
+    }
+
+    // Everything not matched above is denied by default.
+  }
+}

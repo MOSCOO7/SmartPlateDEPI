@@ -1,0 +1,12 @@
+{
+  "name": "smartplate-upload-foods",
+  "private": true,
+  "description": "Uploads foods.json to the Firestore foods collection",
+  "scripts": {
+    "check": "node upload-foods.js --dry-run",
+    "upload": "node upload-foods.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

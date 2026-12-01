@@ -1,0 +1,643 @@
+[
+  {
+    "id": "food-1",
+    "nameAr": "جبنة قريش",
+    "nameEn": "Qareesh cheese",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 98,
+    "protein": 11,
+    "carbs": 3,
+    "fat": 4,
+    "source": "cyberfit-workbook",
+    "needsReview": false
+  },
+  {
+    "id": "food-2",
+    "nameAr": "عيش بلدي",
+    "nameEn": "Baladi bread",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 240,
+    "protein": 8.8,
+    "carbs": 52,
+    "fat": 1.6,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "رغيف",
+        "nameEn": "loaf",
+        "size": 90
+      },
+      {
+        "nameAr": "نص رغيف",
+        "nameEn": "half loaf",
+        "size": 45
+      }
+    ]
+  },
+  {
+    "id": "food-3",
+    "nameAr": "عيش توست",
+    "nameEn": "Toast bread",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 260,
+    "protein": 9,
+    "carbs": 48,
+    "fat": 3,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "شريحة",
+        "nameEn": "slice",
+        "size": 25
+      }
+    ]
+  },
+  {
+    "id": "food-4",
+    "nameAr": "رز مطبوخ",
+    "nameEn": "Rice, cooked",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 130,
+    "protein": 2.7,
+    "carbs": 28,
+    "fat": 0.3,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "كوب",
+        "nameEn": "cup",
+        "size": 160
+      },
+      {
+        "nameAr": "معلقة أكل",
+        "nameEn": "tablespoon",
+        "size": 15
+      }
+    ]
+  },
+  {
+    "id": "food-5",
+    "nameAr": "مكرونة مسلوقة",
+    "nameEn": "Pasta, cooked",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 131,
+    "protein": 5,
+    "carbs": 25,
+    "fat": 1.1,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "كوب",
+        "nameEn": "cup",
+        "size": 140
+      }
+    ]
+  },
+  {
+    "id": "food-6",
+    "nameAr": "بيض (مقلي/أومليت بزيت قليل)",
+    "nameEn": "Eggs, whole (fried/scrambled, min oil)",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 155,
+    "protein": 13,
+    "carbs": 1.1,
+    "fat": 11,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "بيضة",
+        "nameEn": "egg",
+        "size": 50
+      }
+    ]
+  },
+  {
+    "id": "food-7",
+    "nameAr": "صدور فراخ مطبوخة",
+    "nameEn": "Chicken breast, cooked",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 165,
+    "protein": 31,
+    "carbs": 0,
+    "fat": 3.6,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "صدر",
+        "nameEn": "breast",
+        "size": 170
+      }
+    ]
+  },
+  {
+    "id": "food-8",
+    "nameAr": "لحمة مفرومة قليلة الدهن",
+    "nameEn": "Minced meat, lean 90/10, cooked",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 200,
+    "protein": 26,
+    "carbs": 0,
+    "fat": 10,
+    "source": "cyberfit-workbook",
+    "needsReview": false
+  },
+  {
+    "id": "food-9",
+    "nameAr": "سمك بلطي مطبوخ",
+    "nameEn": "Fish (bolti/tilapia), cooked",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 128,
+    "protein": 26,
+    "carbs": 0,
+    "fat": 2.7,
+    "source": "cyberfit-workbook",
+    "needsReview": false
+  },
+  {
+    "id": "food-10",
+    "nameAr": "شوفان ناشف",
+    "nameEn": "Oats, dry",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 379,
+    "protein": 13,
+    "carbs": 67,
+    "fat": 7,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "كوب",
+        "nameEn": "cup",
+        "size": 80
+      },
+      {
+        "nameAr": "معلقة أكل",
+        "nameEn": "tablespoon",
+        "size": 10
+      }
+    ]
+  },
+  {
+    "id": "food-11",
+    "nameAr": "لبن قليل الدسم",
+    "nameEn": "Milk / Laban, low-fat",
+    "servingQty": 100,
+    "unit": "ml",
+    "calories": 50,
+    "protein": 3.5,
+    "carbs": 5,
+    "fat": 2,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "كوباية",
+        "nameEn": "glass",
+        "size": 240
+      }
+    ]
+  },
+  {
+    "id": "food-12",
+    "nameAr": "فول معلب",
+    "nameEn": "Foul medames, canned",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 110,
+    "protein": 7,
+    "carbs": 18,
+    "fat": 1,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "علبة",
+        "nameEn": "can",
+        "size": 400
+      },
+      {
+        "nameAr": "معلقة أكل",
+        "nameEn": "tablespoon",
+        "size": 15
+      }
+    ]
+  },
+  {
+    "id": "food-13",
+    "nameAr": "بطاطس مسلوقة",
+    "nameEn": "Potato, boiled",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 87,
+    "protein": 2,
+    "carbs": 20,
+    "fat": 0.1,
+    "source": "cyberfit-workbook",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "بطاطساية متوسطة",
+        "nameEn": "medium potato",
+        "size": 150
+      }
+    ]
+  },
+  {
+    "id": "food-14",
+    "nameAr": "حبة البركة",
+    "nameEn": "Black seed, garnish",
+    "servingQty": 5,
+    "unit": "g",
+    "calories": 25,
+    "protein": 1,
+    "carbs": 1,
+    "fat": 2,
+    "source": "cyberfit-workbook",
+    "needsReview": false
+  },
+  {
+    "id": "food-hnf6imejk2-1vmq7e",
+    "nameAr": "بوفتيك",
+    "nameEn": "Beefsteak (fried)",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 220,
+    "protein": 25,
+    "carbs": 0,
+    "fat": 0,
+    "source": "cyberfit-user",
+    "needsReview": true
+  },
+  {
+    "id": "food-hnf6mq6jw6-1rlx0e",
+    "nameAr": "زبادو كبير",
+    "nameEn": "Zabado drinking yogurt, large",
+    "servingQty": 300,
+    "unit": "ml",
+    "calories": 340,
+    "protein": 12,
+    "carbs": 0,
+    "fat": 0,
+    "source": "cyberfit-user",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "علبة",
+        "nameEn": "bottle",
+        "size": 300
+      }
+    ]
+  },
+  {
+    "id": "food-hnfk79p5c7-ayuy64",
+    "nameAr": "سجق",
+    "nameEn": "Sogoq (Egyptian sausage)",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 320,
+    "protein": 17,
+    "carbs": 0,
+    "fat": 30,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hnfk7ynzua-guoy",
+    "nameAr": "فينو سمسم",
+    "nameEn": "Sesame fino bread",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 200,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "source": "cyberfit-user",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "رغيف",
+        "nameEn": "roll",
+        "size": 60
+      }
+    ]
+  },
+  {
+    "id": "food-hnfkvc2esj-ar4o09",
+    "nameAr": "بيض مقلي",
+    "nameEn": "Fried egg",
+    "servingQty": 50,
+    "unit": "g",
+    "calories": 95,
+    "protein": 6,
+    "carbs": 0,
+    "fat": 7.5,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "بيضة",
+        "nameEn": "egg",
+        "size": 50
+      }
+    ]
+  },
+  {
+    "id": "food-hng7dp6851-91gqub",
+    "nameAr": "وجبة شاورما لحمة عربي",
+    "nameEn": "Beef shawarma Arabi meal",
+    "servingQty": 400,
+    "unit": "g",
+    "calories": 1000,
+    "protein": 40,
+    "carbs": 55,
+    "fat": 40,
+    "source": "cyberfit-user",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "وجبة",
+        "nameEn": "meal",
+        "size": 400
+      }
+    ]
+  },
+  {
+    "id": "food-hng7g3hct3-gxpkp1",
+    "nameAr": "شيبس بالانس",
+    "nameEn": "Balance chips",
+    "servingQty": 80,
+    "unit": "g",
+    "calories": 300,
+    "protein": 15,
+    "carbs": 40,
+    "fat": 9,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "كيس",
+        "nameEn": "bag",
+        "size": 80
+      }
+    ]
+  },
+  {
+    "id": "food-hng991nm3g-daywb5",
+    "nameAr": "نسكافيه ٣ في ١",
+    "nameEn": "Nescafe 3-in-1",
+    "servingQty": 30,
+    "unit": "g",
+    "calories": 90,
+    "protein": 0.5,
+    "carbs": 16,
+    "fat": 2,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hnieecxksh-fs7zpy",
+    "nameAr": "ملوخية",
+    "nameEn": "Molokhia",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 60,
+    "protein": 3.5,
+    "carbs": 6,
+    "fat": 2,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "طبق",
+        "nameEn": "bowl",
+        "size": 250
+      }
+    ]
+  },
+  {
+    "id": "food-hnieg681l5-2mxmyf",
+    "nameAr": "محشي كرنب",
+    "nameEn": "Stuffed cabbage (Mahshi Koronb)",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 100,
+    "protein": 3,
+    "carbs": 17,
+    "fat": 3.5,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "صباع",
+        "nameEn": "roll",
+        "size": 30
+      }
+    ]
+  },
+  {
+    "id": "food-hnipz7g5hl-f9rfiq",
+    "nameAr": "بطاطس في الصلصة",
+    "nameEn": "Potato stew in tomato sauce",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 100,
+    "protein": 2,
+    "carbs": 19,
+    "fat": 1,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hniq0gnade-77rn81",
+    "nameAr": "صلصة طبيخ",
+    "nameEn": "Tomato cooking sauce",
+    "servingQty": 250,
+    "unit": "g",
+    "calories": 125,
+    "protein": 3,
+    "carbs": 18,
+    "fat": 6,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hniq1kmzea-an9446",
+    "nameAr": "لحمة طبيخ",
+    "nameEn": "Stewed beef",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 190,
+    "protein": 26,
+    "carbs": 0,
+    "fat": 9,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hnjfxsxeti-ce5wse",
+    "nameAr": "لانشون دايم بسطرمة",
+    "nameEn": "Dime pastrami luncheon",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 310,
+    "protein": 14,
+    "carbs": 3,
+    "fat": 13,
+    "source": "cyberfit-user",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "شريحة",
+        "nameEn": "slice",
+        "size": 15
+      }
+    ]
+  },
+  {
+    "id": "food-hnkonvcag7-2iazbo",
+    "nameAr": "نص فطيرة سجق (كبيرة ٨ قطع)",
+    "nameEn": "Half sausage feteer (8-slice)",
+    "servingQty": 130,
+    "unit": "g",
+    "calories": 340,
+    "protein": 12,
+    "carbs": 28,
+    "fat": 19,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "نص فطيرة",
+        "nameEn": "half pie",
+        "size": 130
+      },
+      {
+        "nameAr": "قطعة",
+        "nameEn": "slice",
+        "size": 32.5
+      }
+    ]
+  },
+  {
+    "id": "food-hnkop86vyc-f252md",
+    "nameAr": "رقاق فاضي",
+    "nameEn": "Plain roqaq bread",
+    "servingQty": 95,
+    "unit": "g",
+    "calories": 150,
+    "protein": 4,
+    "carbs": 30,
+    "fat": 0.5,
+    "source": "cyberfit-user",
+    "needsReview": false,
+    "portions": [
+      {
+        "nameAr": "رغيف",
+        "nameEn": "sheet",
+        "size": 95
+      }
+    ]
+  },
+  {
+    "id": "food-hnlqncazc1-6p9h4d",
+    "nameAr": "طبق كشري",
+    "nameEn": "Koshary plate",
+    "servingQty": 500,
+    "unit": "g",
+    "calories": 950,
+    "protein": 38,
+    "carbs": 220,
+    "fat": 18,
+    "source": "cyberfit-user",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "طبق",
+        "nameEn": "plate",
+        "size": 500
+      }
+    ]
+  },
+  {
+    "id": "food-hnmr8vlqhe-f01300",
+    "nameAr": "فول",
+    "nameEn": "Ful medames",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 170,
+    "protein": 7,
+    "carbs": 16,
+    "fat": 8,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "food-hnozdwhted-g9iro3",
+    "nameAr": "رنجة بالطحينة",
+    "nameEn": "Smoked herring with tahini",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 270,
+    "protein": 19,
+    "carbs": 6,
+    "fat": 20,
+    "source": "cyberfit-user",
+    "needsReview": false
+  },
+  {
+    "id": "taameya",
+    "nameAr": "طعمية",
+    "nameEn": "Taameya (Egyptian Falafel)",
+    "servingQty": 17,
+    "unit": "g",
+    "calories": 57,
+    "protein": 2.3,
+    "carbs": 5.4,
+    "fat": 3,
+    "source": "estimate",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "قرص",
+        "nameEn": "piece",
+        "size": 17
+      }
+    ]
+  },
+  {
+    "id": "mahshi-warak-enab",
+    "nameAr": "محشي ورق عنب",
+    "nameEn": "Stuffed Vine Leaves (Mahshi Warak Enab)",
+    "servingQty": 100,
+    "unit": "g",
+    "calories": 180,
+    "protein": 3,
+    "carbs": 25,
+    "fat": 8,
+    "source": "estimate",
+    "needsReview": true,
+    "portions": [
+      {
+        "nameAr": "صباع",
+        "nameEn": "roll",
+        "size": 10
+      }
+    ]
+  }
+]
