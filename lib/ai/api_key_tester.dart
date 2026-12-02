@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'ai_provider.dart';
+import '../logic/network/interceptors/auth_interceptor.dart';
 
 /// Result of "Test key".
 enum KeyTestResult {
@@ -37,7 +38,8 @@ class ApiKeyTester {
             ),
           );
 
-  // No LogInterceptor on purpose: it would print the key header to the logs.
+  // The shared Dio client uses safe, debug-only logging.
+  // API keys and request bodies must never be logged.
   final Dio _dio;
 
   static const _geminiModelsUrl =
@@ -56,7 +58,12 @@ class ApiKeyTester {
         queryParameters: {'pageSize': 1},
         // Key goes in a header, not the URL, so it never shows up in URLs
         // or in DioException messages.
-        options: Options(headers: {'x-goog-api-key': key}),
+        options: Options(
+          headers: {'x-goog-api-key': key},
+          extra: {AuthInterceptor.useExplicitKey: true},
+          followRedirects: false,
+        ),
+        // options: Options(headers: {'x-goog-api-key': key}),
       );
       return KeyTestResult.works;
     } on DioException catch (e) {
