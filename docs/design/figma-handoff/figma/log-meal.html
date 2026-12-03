@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=440, initial-scale=1">
+<title>SmartPlate · Log meal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #F6F8F4; }
+  #screen {
+    position: relative;
+    width: 440px;
+    height: 940px;
+    overflow: hidden;
+    background: #F6F8F4;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    color: #102A22;
+    -webkit-font-smoothing: antialiased;
+  }
+  .row { display: flex; align-items: center; }
+  .center { display: flex; align-items: center; justify-content: center; }
+
+  /* header */
+  .back { position: absolute; left: 20px; top: 16px; width: 24px; height: 24px; }
+  .title { position: absolute; left: 54px; top: 13px; width: 320px; height: 30px;
+    font-size: 21px; line-height: 30px; font-weight: 700; letter-spacing: -0.3px; }
+
+  /* segmented */
+  .seg-track { position: absolute; left: 20px; top: 54px; width: 400px; height: 42px;
+    background: #EEF3EC; border-radius: 21px; }
+  .seg-selected { position: absolute; left: 24px; top: 58px; width: 196px; height: 34px;
+    background: #FFFFFF; border-radius: 17px;
+    box-shadow: 0 2px 8px rgba(16,42,34,0.06); }
+  .seg-log { position: absolute; left: 24px; top: 58px; width: 196px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 700; color: #102A22; }
+  .seg-check { position: absolute; left: 220px; top: 58px; width: 196px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 500; color: #5D7068; }
+
+  /* question + field */
+  .question { position: absolute; left: 20px; top: 108px; width: 400px; height: 26px;
+    font-size: 19px; line-height: 26px; font-weight: 600; }
+  .field { position: absolute; left: 20px; top: 138px; width: 400px; height: 66px;
+    background: #F5F5F5; border: 1px solid #EFF2F0; border-radius: 16px; }
+  .field-text { position: absolute; left: 38px; top: 150px; width: 340px; height: 22px;
+    font-size: 15px; line-height: 22px; font-weight: 400; color: #102A22; }
+  .counter { position: absolute; left: 300px; top: 206px; width: 120px; height: 14px;
+    text-align: right; font-size: 11px; line-height: 14px; color: #6B7D75; }
+
+  /* meal type */
+  .slot { position: absolute; left: 20px; top: 230px; width: 400px; height: 46px;
+    background: #FFFFFF; border: 1px solid #DDE7DF; border-radius: 14px; }
+  .slot-label { position: absolute; left: 36px; top: 234px; width: 240px; height: 14px;
+    font-size: 11px; line-height: 14px; color: #6B7D75; }
+  .slot-value { position: absolute; left: 36px; top: 247px; width: 300px; height: 20px;
+    font-size: 15px; line-height: 20px; font-weight: 600; color: #102A22; }
+  .slot-chev { position: absolute; left: 390px; top: 244px; width: 18px; height: 18px; }
+
+  /* quick add */
+  .section { position: absolute; left: 20px; width: 340px; height: 22px;
+    font-size: 16px; line-height: 20px; font-weight: 600; color: #102A22; }
+  .chips { position: absolute; left: 20px; top: 365px; height: 36px; display: flex; gap: 8px; }
+  .chip { height: 36px; border-radius: 18px; background: #EEF3EC;
+    display: flex; align-items: center; gap: 5px; padding: 0 14px;
+    font-size: 12.5px; font-weight: 600; color: #102A22; }
+  .chip svg { width: 13px; height: 13px; stroke: #147A59; }
+
+  /* recent */
+  .meal-row { position: absolute; left: 20px; width: 400px; height: 46px;
+    background: #FFFFFF; border: 1px solid #E6EDE7; border-radius: 14px; }
+  .meal-desc { position: absolute; left: 14px; top: 13px; width: 310px; height: 20px;
+    font-size: 14px; line-height: 20px; font-weight: 400; color: #102A22;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meal-kcal { position: absolute; left: 306px; top: 13px; width: 80px; height: 20px;
+    text-align: right; font-size: 12.5px; line-height: 20px; font-weight: 600; color: #102A22; }
+
+  /* note */
+  .note { position: absolute; left: 20px; top: 717px; width: 400px; height: 72px;
+    background: #EEF3EC; border-radius: 16px; }
+  .note svg { position: absolute; left: 16px; top: 16px; width: 20px; height: 20px; }
+  .note-text { position: absolute; left: 68px; top: 732px; width: 336px; height: 44px;
+    font-size: 14px; line-height: 20px; color: #5D7068; }
+
+  /* disclaimer */
+  .disclaimer { position: absolute; left: 20px; top: 801px; width: 400px; height: 16px;
+    text-align: center; font-size: 12px; line-height: 16px; color: #6B7D75; }
+
+  /* action bar */
+  .bar { position: absolute; left: 0; top: 880px; width: 440px; height: 60px;
+    background: #0F2A23; }
+  .bar-back { position: absolute; left: 20px; top: 886px; width: 124px; height: 48px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; color: #F8FAFC; }
+  .bar-btn { position: absolute; left: 156px; top: 886px; width: 264px; height: 48px;
+    background: #34D399; border-radius: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #0F2A23; }
+</style>
+</head>
+<body>
+<div id="screen">
+
+  <!-- header -->
+  <svg class="back" viewBox="0 0 24 24" fill="none" stroke="#102A22" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>
+  </svg>
+  <div class="title">Log meal</div>
+
+  <!-- segmented -->
+  <div class="seg-track"></div>
+  <div class="seg-selected"></div>
+  <div class="seg-log">Log</div>
+  <div class="seg-check">Check first</div>
+
+  <!-- question + input -->
+  <div class="question">What are you about to eat?</div>
+  <div class="field"></div>
+  <div class="field-text">Koshary plate &amp; tea with sugar.</div>
+  <div class="counter">31 / 300</div>
+
+  <!-- meal type -->
+  <div class="slot"></div>
+  <div class="slot-label">Meal type</div>
+  <div class="slot-value">Dinner</div>
+  <svg class="slot-chev" viewBox="0 0 24 24" fill="none" stroke="#6B7D75" stroke-width="1.7"
+       stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+
+  <!-- quick add -->
+  <div class="section" style="top:337px;">Quick add</div>
+  <div class="chips">
+    <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"
+      stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Ful</div>
+    <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"
+      stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Egg</div>
+    <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"
+      stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Baladi bread</div>
+  </div>
+
+  <!-- recent -->
+  <div class="section" style="top:464px;">Recent</div>
+
+  <div class="meal-row" style="top:492px;">
+    <div class="meal-desc">Ful medames · 1 baladi loaf · fried egg</div>
+    <div class="meal-kcal">566 kcal</div>
+  </div>
+  <div class="meal-row" style="top:550px;">
+    <div class="meal-desc">Chicken breast 150 g · Rice 1 cup · Molokhia</div>
+    <div class="meal-kcal">606 kcal</div>
+  </div>
+  <div class="meal-row" style="top:608px;">
+    <div class="meal-desc">Nescafe 3-in-1</div>
+    <div class="meal-kcal">90 kcal</div>
+  </div>
+
+  <!-- note -->
+  <div class="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#147A59" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>
+    </svg>
+  </div>
+  <div class="note-text">Food lookup and meal saving will be connected in a later step.</div>
+
+  <!-- disclaimer -->
+  <div class="disclaimer">General wellness guidance, not medical advice.</div>
+
+  <!-- action bar -->
+  <div class="bar"></div>
+  <div class="bar-back">Back</div>
+  <div class="bar-btn">Save meal</div>
+
+</div>
+
+<!-- Figma code-to-canvas capture hook (activate with the generated #figmacapture URL) -->
+<script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+</body>
+</html>

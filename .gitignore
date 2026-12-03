@@ -44,6 +44,14 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Local Android and generated iOS configuration
+**/android/.gradle/
+**/android/.kotlin/
+**/local.properties
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/ephemeral/
+
 # Widget Preview related
 .widget_preview/
 
