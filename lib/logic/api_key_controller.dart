@@ -3,9 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ai/ai_provider.dart';
 import '../ai/api_key_store.dart';
 import '../ai/api_key_tester.dart';
+import 'network/network_providers.dart';
 
-final apiKeyStoreProvider = Provider<ApiKeyStore>((ref) => ApiKeyStore());
-final apiKeyTesterProvider = Provider<ApiKeyTester>((ref) => ApiKeyTester());
+final apiKeyStoreProvider = Provider<ApiKeyStore>(
+  (ref) => ref.watch(networkKeyStoreProvider),
+);
+final apiKeyTesterProvider = Provider<ApiKeyTester>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+
+  return ApiKeyTester(apiClient.dio);
+});
 
 /// What the Settings screen needs to show. Holds only the MASKED key.
 class ApiKeyState {
