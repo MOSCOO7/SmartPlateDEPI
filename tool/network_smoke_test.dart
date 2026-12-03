@@ -1,30 +1,32 @@
+import 'dart:io';
+
 import 'package:smartplate/logic/network/api_client.dart';
 import 'package:smartplate/logic/network/api_exceptions.dart';
 import 'package:smartplate/logic/network/services/usda_service.dart';
 import 'package:smartplate/logic/network/services/open_food_facts_service.dart';
 
 Future<bool> runCheck(String name, Future<void> Function() action) async {
-  print('\n--- $name ---');
+  stdout.writeln('\n--- $name ---');
 
   final stopwatch = Stopwatch()..start();
 
   try {
     await action();
 
-    print('PASS: $name');
-    print('Duration: ${stopwatch.elapsedMilliseconds} ms');
+    stdout.writeln('PASS: $name');
+    stdout.writeln('Duration: ${stopwatch.elapsedMilliseconds} ms');
 
     return true;
   } on ApiException catch (error) {
-    print('FAIL: $name');
-    print('Error type: ${error.type.name}');
-    print('Status code: ${error.statusCode}');
-    print('Message: ${error.message}');
+    stdout.writeln('FAIL: $name');
+    stdout.writeln('Error type: ${error.type.name}');
+    stdout.writeln('Status code: ${error.statusCode}');
+    stdout.writeln('Message: ${error.message}');
 
     return false;
   } catch (_) {
-    print('FAIL: $name');
-    print('An unexpected error occurred.');
+    stdout.writeln('FAIL: $name');
+    stdout.writeln('An unexpected error occurred.');
 
     return false;
   } finally {
@@ -44,11 +46,12 @@ Future<void> main() async {
 
   final openFoodFacts = OpenFoodFactsService(apiClient: client);
 
+  const totalChecks = 2;
   int passed = 0;
 
-  print('====================================');
-  print('SmartPlate - Live Network Smoke Test');
-  print('====================================');
+  stdout.writeln('====================================');
+  stdout.writeln('SmartPlate - Live Network Smoke Test');
+  stdout.writeln('====================================');
 
   try {
     if (await runCheck('USDA Food Search', () async {
@@ -58,11 +61,11 @@ Future<void> main() async {
         throw StateError('No food results returned');
       }
 
-      print('Results received: ${results.length}');
+      stdout.writeln('Results received: ${results.length}');
 
       for (final food in results) {
-        print('Food: ${food['description']}');
-        print('FDC ID: ${food['fdcId']}');
+        stdout.writeln('Food: ${food['description']}');
+        stdout.writeln('FDC ID: ${food['fdcId']}');
       }
     })) {
       passed++;
@@ -78,11 +81,11 @@ Future<void> main() async {
         throw StateError('No product results returned');
       }
 
-      print('Results received: ${results.length}');
+      stdout.writeln('Results received: ${results.length}');
 
       for (final product in results) {
-        print('Product: ${product['product_name']}');
-        print('Brand: ${product['brands']}');
+        stdout.writeln('Product: ${product['product_name']}');
+        stdout.writeln('Brand: ${product['brands']}');
       }
     })) {
       passed++;
@@ -91,7 +94,14 @@ Future<void> main() async {
     client.close();
   }
 
-  print('\n====================================');
-  print('Live tests passed: $passed/2');
-  print('====================================');
+  stdout.writeln('\n====================================');
+  stdout.writeln('Live tests passed: $passed/$totalChecks');
+  stdout.writeln('====================================');
+
+  if (passed != totalChecks) {
+    throw StateError(
+      'Live network smoke test failed: '
+      '$passed/$totalChecks checks passed.',
+    );
+  }
 }

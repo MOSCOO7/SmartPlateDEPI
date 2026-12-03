@@ -6,6 +6,7 @@ import 'api_key_tester.dart';
 import 'meal_parse_result.dart';
 import 'text_normalize.dart';
 import '../logic/network/interceptors/auth_interceptor.dart';
+import '../logic/network/interceptors/retry_interceptor.dart';
 
 /// Turns a meal description into items using Gemini's JSON mode.
 /// Used only when the offline [RuleMealParser] can't understand the text.
@@ -38,6 +39,7 @@ class GeminiMealParser {
         options: Options(
           headers: {'x-goog-api-key': apiKey},
           followRedirects: false,
+          extra: {RetryInterceptor.allowRetryKey: true},
         ),
         //options: Options(headers: {'x-goog-api-key': apiKey}), (CHANGED)
       );

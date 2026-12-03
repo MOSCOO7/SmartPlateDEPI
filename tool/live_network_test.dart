@@ -1,18 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'network_smoke_test.dart' as smoke;
-
-import 'dart:io';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Live food API smoke test', () async {
-    HttpOverridesReset();
-    await smoke.main();
-  });
-}
+    final previousOverrides = HttpOverrides.current;
 
-void HttpOverridesReset() {
-  HttpOverrides.global = null;
+    HttpOverrides.global = null;
+
+    try {
+      await smoke.main();
+    } finally {
+      HttpOverrides.global = previousOverrides;
+    }
+  });
 }
