@@ -25,6 +25,12 @@ service cloud.firestore {
       match /meals/{mealId} {
         allow read, write: if isOwner(userId);
       }
+
+      // ---------- users/{userId}/customFoods/{foodId} ----------
+      // Foods found with AI + USDA, saved for this user only.
+      match /customFoods/{foodId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     // ---------- foods/{foodId} : shared food list ----------

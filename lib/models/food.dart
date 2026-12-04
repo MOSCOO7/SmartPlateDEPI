@@ -109,6 +109,17 @@ class Food {
       verified: d['verified'] as bool? ?? false,
     );
   }
+
+  /// The fields [Food.fromFirestore] reads. The ID is the document's name.
+  Map<String, dynamic> toMap() => {
+    'nameEn': nameEn,
+    'nameAr': nameAr,
+    'servingSize': servingSize,
+    'servingUnit': servingUnit,
+    'perServing': perServing.toMap(),
+    'portions': [for (final p in portions) p.toMap()],
+    'verified': verified,
+  };
 }
 
 /// Makes Arabic search forgiving: "أرز", "ارز" and "إرز" all match, and so do

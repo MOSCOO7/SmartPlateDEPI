@@ -15,7 +15,17 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // ProviderScope is required for Riverpod to work.
-  runApp(const ProviderScope(child: SmartPlateApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        // Foods missing from our database are looked up with AI + USDA.
+        externalFoodSearchProvider.overrideWith(
+          (ref) => ref.watch(foodLookupServiceProvider)?.search,
+        ),
+      ],
+      child: const SmartPlateApp(),
+    ),
+  );
 }
 
 class SmartPlateApp extends StatelessWidget {

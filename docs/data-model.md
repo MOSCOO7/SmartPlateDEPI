@@ -1,10 +1,11 @@
 # SmartPlate – Firestore Data Model
 
-Three collections. `meals` lives *inside* each user document (a subcollection).
+Four collections. `meals` and `customFoods` live *inside* each user document (subcollections).
 
 ```
 users/{userId}                      ← one per user, userId = Firebase Auth uid
-  └── meals/{mealId}                ← that user's meals
+  ├── meals/{mealId}                ← that user's meals
+  └── customFoods/{foodId}          ← foods found with AI + USDA for that user
 foods/{foodId}                      ← shared food list, read-only for the app
 ```
 
@@ -25,6 +26,7 @@ foods/{foodId}                      ← shared food list, read-only for the app
 | goal               | string    | `lose` \| `maintain` \| `gain`                |
 | dailyCalorieTarget | number    | kcal per day                                  |
 | macroTargets       | map       | `{ proteinG, carbsG, fatG }`                  |
+| restrictions       | array     | strings: `vegetarian`, `lactose_free`, `gluten_free`, `nut_allergy`, `less_sugar`, or the user's own words |
 | createdAt          | timestamp |                                               |
 | updatedAt          | timestamp |                                               |
 
@@ -45,7 +47,7 @@ foods/{foodId}                      ← shared food list, read-only for the app
 
 | Field       | Type    | Notes                                   |
 |-------------|---------|-----------------------------------------|
-| foodId      | string? | points to `foods/{foodId}`; null if custom/AI |
+| foodId      | string? | ID of the Food or CustomFood; null if neither |
 | name        | string  | English name, copied from the food      |
 | nameAr      | string? | Arabic name, copied from the food       |
 | amount      | number  | how much was eaten, always in `unit`; calories are based on this |
@@ -77,8 +79,19 @@ Uploaded from `tools/foods/foods.json` by `tools/foods/upload-foods.js`. The doc
 
 Search is done in the app (the list is small): it matches English or Arabic names, ignoring hamza/taa marbuta differences.
 
+### CustomFood — `users/{userId}/customFoods/{foodId}`
+
+A food that wasn't in `foods`, so the app looked it up. Same fields as **Food**, always per 100 g/ml and `verified: false`, except that it has no `updatedAt` and these differ. The doc ID is the name the user typed, normalized, so typing it again finds it without an AI call.
+
+| Field      | Type      | Notes                                             |
+|------------|-----------|---------------------------------------------------|
+| source     | string    | `usda` \| `openfoodfacts`                         |
+| sourceName | string    | the name there, e.g. `Avocado, raw`               |
+| createdAt  | timestamp |                                                   |
+
 ## Relationships (for the ERD)
 
+- **User 1 — N CustomFood**: each custom food belongs to one user (by its path).
 - **User 1 — N Meal**: a user has many meals; each meal belongs to one user (by its path).
 - **Meal 1 — N MealItem**: embedded array inside the meal document.
 - **MealItem N — 0..1 Food**: an item may reference a food by `foodId`. The nutrition values are **copied** into the item, so editing a food later doesn't change past meals.
@@ -89,6 +102,7 @@ Search is done in the app (the list is small): it matches English or Arabic name
 |------------------------------|------------------|------------------------|
 | `users/{userId}`             | that user only   | that user only         |
 | `users/{userId}/meals/*`     | that user only   | that user only         |
+| `users/{userId}/customFoods/*` | that user only | that user only         |
 | `foods/*`                    | any signed-in user | nobody from the app (console / Admin SDK) |
 
 Rules file: [`firestore.rules`](../firestore.rules)
