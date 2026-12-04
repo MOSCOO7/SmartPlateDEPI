@@ -144,4 +144,3 @@ Verified behavior includes:
 - Screen integration remains a separate assignment.
 - Firestore write acknowledgement may wait for connectivity.
 - Null profile fields are omitted during Firestore merge writes.
-
