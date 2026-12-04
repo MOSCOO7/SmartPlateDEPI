@@ -19,6 +19,7 @@ class UserProfile {
     this.activityLevel,
     this.goal,
     this.dailyCalorieTarget,
+    this.restrictions = const [],
   });
 
   final String id;
@@ -32,6 +33,10 @@ class UserProfile {
   final ActivityLevel? activityLevel;
   final Goal? goal;
   final double? dailyCalorieTarget;
+
+  /// What the user can't or won't eat: "vegetarian", "lactose_free",
+  /// "gluten_free", "nut_allergy", "less_sugar", or their own words.
+  final List<String> restrictions;
 
   factory UserProfile.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
@@ -53,6 +58,7 @@ class UserProfile {
       },
       goal: Goal.values.asNameMap()[d['goal']],
       dailyCalorieTarget: (d['dailyCalorieTarget'] as num?)?.toDouble(),
+      restrictions: [...?(d['restrictions'] as List?)?.whereType<String>()],
     );
   }
 }
