@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'firebase_options.dart';
+import 'app/smart_plate_app.dart' as integrated;
 import 'logic/providers.dart';
 import 'ui/home_screen.dart';
 import 'ui/login_screen.dart';
@@ -23,7 +24,7 @@ Future<void> main() async {
           (ref) => ref.watch(foodLookupServiceProvider)?.search,
         ),
       ],
-      child: const SmartPlateApp(),
+      child: const integrated.SmartPlateApp(),
     ),
   );
 }

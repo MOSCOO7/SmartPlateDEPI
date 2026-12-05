@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../logic/providers.dart';
+import '../ui/login_screen.dart';
+import '../ui/home_screen.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../features/alternatives/alternatives_screen.dart';
@@ -14,7 +20,7 @@ import 'app_motion.dart';
 import 'app_strings.dart';
 import 'app_theme.dart';
 
-class SmartPlateApp extends StatefulWidget {
+class SmartPlateApp extends ConsumerStatefulWidget {
   const SmartPlateApp({
     this.showOnboardingInitially = true,
     this.showSplashInitially = true,
@@ -29,15 +35,63 @@ class SmartPlateApp extends StatefulWidget {
   final MealFlowMode? initialMealFlow;
 
   @override
-  State<SmartPlateApp> createState() => _SmartPlateAppState();
+  ConsumerState<SmartPlateApp> createState() => _SmartPlateAppState();
 }
 
-class _SmartPlateAppState extends State<SmartPlateApp> {
+class _SmartPlateAppState extends ConsumerState<SmartPlateApp> {
   Locale _locale = const Locale('en');
   AppAppearanceMode _appearanceMode = AppAppearanceMode.system;
   late bool _showSplash = widget.showSplashInitially;
   late bool _showOnboarding = widget.showOnboardingInitially;
   String _userName = '';
+
+  Widget _buildAuthenticatedHome() {
+    final auth = ref.watch(authStateProvider);
+
+    return auth.when(
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (_, _) =>
+          const Scaffold(body: Center(child: Text('Unable to authenticate.'))),
+      data: (user) {
+        if (user == null) return const LoginScreen();
+
+        final profile = ref.watch(profileProvider);
+
+        return profile.when(
+          loading: () =>
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
+          error: (_, _) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () => ref.invalidate(profileProvider),
+                child: const Text('Retry loading profile'),
+              ),
+            ),
+          ),
+          data: (value) {
+            final target = value?.dailyCalorieTarget;
+
+            if (target == null || !target.isFinite || target <= 0) {
+              return OnboardingScreen(
+                key: ValueKey(user.uid),
+                locale: _locale,
+                initialName: value?.displayName ?? user.displayName ?? '',
+                onLocaleChanged: (locale) {
+                  setState(() => _locale = locale);
+                },
+                onComplete: (_) {
+                  ref.invalidate(profileProvider);
+                },
+              );
+            }
+
+            return const HomeScreen();
+          },
+        );
+      },
+    );
+  }
 
   ThemeMode get _themeMode => switch (_appearanceMode) {
     AppAppearanceMode.light => ThemeMode.light,
@@ -64,30 +118,7 @@ class _SmartPlateAppState extends State<SmartPlateApp> {
       themeAnimationCurve: AppMotion.emphasized,
       home: _showSplash
           ? SplashScreen(onFinished: () => setState(() => _showSplash = false))
-          : _showOnboarding
-          ? OnboardingScreen(
-              locale: _locale,
-              initialName: _userName,
-              onLocaleChanged: (locale) => setState(() => _locale = locale),
-              onComplete: (name) => setState(() {
-                _userName = name;
-                _showOnboarding = false;
-              }),
-            )
-          : _AppShell(
-              locale: _locale,
-              appearanceMode: _appearanceMode,
-              userName: _userName,
-              initialTabIndex: widget.initialTabIndex,
-              initialMealFlow: widget.initialMealFlow,
-              onLocaleChanged: (locale) => setState(() => _locale = locale),
-              onAppearanceModeChanged: (mode) =>
-                  setState(() => _appearanceMode = mode),
-              onEditProfile: (name) => setState(() {
-                _userName = name;
-                _showOnboarding = true;
-              }),
-            ),
+          : _buildAuthenticatedHome(),
     );
   }
 }
@@ -203,9 +234,8 @@ class _AppShellState extends State<_AppShell> {
     if (action == 'log') return _openMealFlow(MealFlowMode.log);
     if (action == 'check') return _openMealFlow(MealFlowMode.check);
     AppHaptics.light();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(strings.scanComingSoon)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(strings.scanComingSoon)));
   }
 
   List<Widget> _screens() => [

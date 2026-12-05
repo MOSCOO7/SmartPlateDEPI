@@ -49,6 +49,7 @@ class FirestoreProfileRepository implements ProfileRepository {
       if (profile.goal != null) 'goal': profile.goal!.name,
       if (profile.dailyCalorieTarget != null)
         'dailyCalorieTarget': profile.dailyCalorieTarget,
+      'restrictions': profile.restrictions,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

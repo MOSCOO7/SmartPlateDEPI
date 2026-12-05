@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../logic/calculator.dart' as calc;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../logic/providers.dart';
+import '../../models/user_profile.dart' as model;
+
 import '../../app/app_strings.dart';
 import '../../app/app_theme.dart';
 import '../../app/app_typography.dart';
@@ -10,7 +17,7 @@ import '../../widgets/smart_plate_card.dart';
 /// S01 — Onboarding & Setup (3-step layout foundation).
 ///
 /// Pure UI scaffold ready for Riverpod/Firebase profile wiring (`m08`).
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({
     required this.locale,
     required this.initialName,
@@ -25,17 +32,21 @@ class OnboardingScreen extends StatefulWidget {
   final ValueChanged<String> onComplete;
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _step = 0;
+  bool _saving = false;
   bool _acceptedDisclaimer = false;
   String _sex = 'female';
   String _activity = 'light';
   String _goal = 'lose';
-  final Set<String> _restrictions = {'low_sugar'};
+  final Set<String> _restrictions = {};
   late final TextEditingController _nameController;
+  final _ageController = TextEditingController();
+  final _heightController = TextEditingController();
+  final _weightController = TextEditingController();
 
   @override
   void initState() {
@@ -46,7 +57,108 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _ageController.dispose();
+    _heightController.dispose();
+    _weightController.dispose();
     super.dispose();
+  }
+
+  bool get _validBodyProfile {
+    final age = int.tryParse(_ageController.text.trim());
+    final height = double.tryParse(_heightController.text.trim());
+    final weight = double.tryParse(_weightController.text.trim());
+
+    return age != null &&
+        age >= 18 &&
+        age <= 120 &&
+        height != null &&
+        height.isFinite &&
+        height > 0 &&
+        weight != null &&
+        weight.isFinite &&
+        weight > 0;
+  }
+
+  int get _calorieTarget {
+    final sex = _sex == 'male' ? calc.Sex.male : calc.Sex.female;
+
+    final bmr = calc.calculateBmr(
+      sex: sex,
+      weightKg: double.parse(_weightController.text.trim()),
+      heightCm: double.parse(_heightController.text.trim()),
+      age: int.parse(_ageController.text.trim()),
+    );
+
+    final burn = calc.calculateDailyBurn(
+      bmr: bmr,
+      activity: calc.ActivityLevel.values.byName(_activity),
+    );
+
+    return calc.calculateCalorieTarget(
+      dailyBurn: burn,
+      goal: calc.Goal.values.byName(_goal),
+      sex: sex,
+    );
+  }
+
+  Future<void> _saveProfile() async {
+    if (_saving) return;
+
+    final userId = ref.read(currentUserIdProvider).value;
+
+    if (userId == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Please sign in first.')));
+      return;
+    }
+
+    setState(() => _saving = true);
+
+    try {
+      final existing = await ref
+          .read(profileRepositoryProvider)
+          .getProfile(userId);
+
+      final age = int.parse(_ageController.text.trim());
+      final now = DateTime.now();
+
+      final profile = model.UserProfile(
+        id: userId,
+        displayName: _nameController.text.trim(),
+        email: existing?.email,
+        photoUrl: existing?.photoUrl,
+        sex: _sex,
+        birthDate: DateTime(now.year - age, now.month, now.day),
+        heightCm: double.parse(_heightController.text.trim()),
+        weightKg: double.parse(_weightController.text.trim()),
+        activityLevel: model.ActivityLevel.values.byName(_activity),
+        goal: model.Goal.values.byName(_goal),
+        dailyCalorieTarget: _calorieTarget.toDouble(),
+        restrictions: _restrictions
+            .map((value) => value == 'low_sugar' ? 'less_sugar' : value)
+            .toList(),
+      );
+
+      if (!mounted) return;
+
+      await ref.read(profileRepositoryProvider).saveProfile(profile);
+
+      if (!mounted) return;
+
+      widget.onComplete(profile.displayName!);
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to save profile. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 
   void _back() {
@@ -191,9 +303,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   children: [
                     Text(
                       strings.wellnessDisclaimer,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.statusOverTargetForeground,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.statusOverTargetForeground),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -235,6 +346,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             Expanded(
               child: TextField(
+                controller: _ageController,
+                onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: strings.isArabic ? 'العمر' : 'Age',
@@ -244,6 +357,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: TextField(
+                controller: _heightController,
+                onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: strings.isArabic ? 'الطول (سم)' : 'Height (cm)',
@@ -257,6 +372,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             Expanded(
               child: TextField(
+                controller: _weightController,
+                onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: strings.isArabic ? 'الوزن (كجم)' : 'Weight (kg)',
@@ -279,7 +396,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: AppSpacing.xl),
         FilledButton(
           onPressed:
-              _acceptedDisclaimer && _nameController.text.trim().isNotEmpty
+              _acceptedDisclaimer &&
+                  _nameController.text.trim().isNotEmpty &&
+                  _validBodyProfile
               ? () => setState(() => _step = 1)
               : null,
           child: Text(strings.continueAction),
@@ -342,16 +461,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(
-          onPressed: () => setState(() => _step = 2),
+          onPressed: () {
+            try {
+              final target = _calorieTarget;
+              if (target > 0) {
+                setState(() => _step = 2);
+              }
+            } catch (_) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Please check your body measurements.'),
+                ),
+              );
+            }
+          },
           child: Text(strings.continueAction),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           strings.demoNotice,
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.textTertiary),
         ),
       ],
     );
@@ -425,14 +556,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Expanded(
                     child: _PreviewStat(
                       label: strings.dailyTarget,
-                      value: '1,535 ${strings.kcal}',
+                      value: '$_calorieTarget ${strings.kcal}',
                     ),
                   ),
                   Expanded(
-                    child: _PreviewStat(label: strings.protein, value: '95 g'),
+                    child: _PreviewStat(label: strings.protein, value: '-'),
                   ),
                   Expanded(
-                    child: _PreviewStat(label: strings.carbs, value: '175 g'),
+                    child: _PreviewStat(label: strings.carbs, value: '-'),
                   ),
                 ],
               ),
@@ -441,16 +572,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(
-          onPressed: () => widget.onComplete(_nameController.text.trim()),
-          child: Text(strings.startSmartPlate),
+          onPressed: _saving ? null : _saveProfile,
+          child: _saving
+              ? const CircularProgressIndicator()
+              : Text(strings.startSmartPlate),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           strings.generalWellnessDisclaimer,
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.textTertiary),
         ),
       ],
     );
@@ -527,9 +659,8 @@ class _PreviewStat extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: SmartPlateColors.onForestSecondary,
-          ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: SmartPlateColors.onForestSecondary),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
