@@ -30,7 +30,7 @@ The app uses a shared Dio client for network requests. It applies timeouts, limi
 
 ### 3:05–4:00 · Testing and limitations
 
-The reviewed bug-fix revision passed 379 automated tests. The analyzer reported zero errors and zero warnings. Line coverage was 78.81 percent across measured files. The suite included a widget journey that starts at setup, logs a meal, checks a second meal, opens history and reports, then visits the AI settings. The same full development journey also passed on the Android emulator.
+The final acceptance run passed 384 automated tests, including five History grid checks across phone and tablet widths. The analyzer reported zero errors and zero warnings. Line coverage was 78.96 percent across measured files. The suite included a widget journey that starts at setup, logs a meal, checks a second meal, opens history and reports, then visits the AI settings. The same full development journey also passed on the Android emulator.
 
 The test journey reproduced a meal-preview loading stall. Keeping the food provider active while the meal route is open fixed it. The bug review also improved profile merges and navigation focus. The integrated development journey can be demonstrated without live credentials. The production Google and Firestore checks still need the correct Android OAuth registration, and live API checks need authorized credentials.
 

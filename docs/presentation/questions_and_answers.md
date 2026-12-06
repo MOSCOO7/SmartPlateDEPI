@@ -54,7 +54,7 @@ Firebase auth provides the current UID. The profile, meal and custom-food data p
 
 ## How did you test it?
 
-I ran the existing suite and added focused unit tests, integrated widget tests and an Android test entry point for the same development journey. The reviewed bug-fix revision passed 379 tests with 78.81% measured line coverage. The analyzer reported zero errors and zero warnings.
+I ran the existing suite and added focused unit tests, integrated widget tests and an Android test entry point for the same development journey. The reviewed bug-fix revision passed 384 tests with 78.96% measured line coverage. The analyzer reported zero errors and zero warnings.
 
 ## Which bug did you find while testing?
 
