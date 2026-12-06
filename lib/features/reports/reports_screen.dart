@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../logic/providers.dart';
+import '../settings/api_key_settings_card.dart';
 
 import '../../app/app_strings.dart';
 import '../../app/app_theme.dart';
@@ -439,11 +440,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              _SettingsRow(
-                icon: Icons.key_outlined,
-                title: strings.aiKeyByok,
-                subtitle: strings.aiKeyNotSet,
-              ),
+              const ApiKeySettingsCard(),
               const SizedBox(height: AppSpacing.lg),
               const Center(child: BrandLogo(height: 26)),
               const SizedBox(height: AppSpacing.sm),
@@ -501,54 +498,6 @@ class _MacroLegendRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SmartPlateColors>()!;
-    return SmartPlateCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: colors.surfaceSecondary,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-            ),
-            child: Icon(icon, size: 20, color: colors.textAccent),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 1),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colors.textTertiary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

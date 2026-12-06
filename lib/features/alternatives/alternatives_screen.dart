@@ -1,336 +1,199 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/app_strings.dart';
-import '../../app/app_theme.dart';
-import '../../widgets/app_segmented.dart';
+import '../../ai/wellness_advisor.dart';
+import '../../logic/api_key_controller.dart';
+import '../../logic/providers.dart';
 import '../../widgets/smart_plate_card.dart';
 
-class AlternativesScreen extends StatefulWidget {
+class AlternativesScreen extends ConsumerStatefulWidget {
   const AlternativesScreen({required this.onOpenMeal, super.key});
 
   final VoidCallback onOpenMeal;
 
   @override
-  State<AlternativesScreen> createState() => _AlternativesScreenState();
+  ConsumerState<AlternativesScreen> createState() => _AlternativesScreenState();
 }
 
-class _AlternativesScreenState extends State<AlternativesScreen> {
-  String _tab = 'swaps';
+class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
+  final _controller = TextEditingController();
+
+  AdviceKind _kind = AdviceKind.snackSwap;
+  WellnessAdvice? _advice;
+  bool _busy = false;
+  String? _error;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = AppStrings.of(context);
-    final colors = Theme.of(context).extension<SmartPlateColors>()!;
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 700;
-    final horizontal = wide ? 28.0 : 20.0;
-
-    final items = _tab == 'swaps' ? _swapItems(strings) : _recipeItems(strings);
-
-    return SingleChildScrollView(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        horizontal,
-        AppSpacing.md,
-        horizontal,
-        wide ? AppSpacing.xxl : AppSpacing.xxl + 88,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1060),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(eyebrow: strings.swapsTitle, title: strings.swaps),
-              const SizedBox(height: AppSpacing.xl),
-              AppSegmented<String>(
-                expanded: true,
-                options: [
-                  AppSegmentOption(value: 'swaps', label: strings.snackSwaps),
-                  AppSegmentOption(
-                    value: 'recipes',
-                    label: strings.lighterRecipes,
-                  ),
-                ],
-                selected: _tab,
-                onChanged: (value) => setState(() => _tab = value),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: colors.statusOnTrackBackground,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      size: 20,
-                      color: colors.statusOnTrackForeground,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        strings.preferencesApplied,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.statusOnTrackForeground,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final twoColumn = constraints.maxWidth >= 760;
-                  if (!twoColumn) {
-                    return Column(
-                      children: [
-                        for (final item in items) ...[
-                          _SuggestionCard(item: item),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < items.length; i += 2) ...[
-                              _SuggestionCard(item: items[i]),
-                              const SizedBox(height: AppSpacing.md),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            for (var i = 1; i < items.length; i += 2) ...[
-                              _SuggestionCard(item: items[i]),
-                              const SizedBox(height: AppSpacing.md),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                decoration: BoxDecoration(
-                  color: AppChrome.forest,
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      strings.browseLighterOptions,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: SmartPlateColors.onForestPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      strings.previewNotConnected,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: SmartPlateColors.onForestSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      onPressed: widget.onOpenMeal,
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: Text(strings.logAMeal),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                strings.demoNotice,
-                textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  List<_Suggestion> _swapItems(AppStrings strings) => [
-    _Suggestion(
-      icon: Icons.cookie_outlined,
-      title: strings.swapExampleTitle,
-      body: strings.swapExampleBody,
-      savings: strings.savings(120),
-      accent: _Accent.mint,
-    ),
-    _Suggestion(
-      icon: Icons.local_drink_outlined,
-      title: strings.swapSodaTitle,
-      body: strings.swapSodaBody,
-      savings: strings.savings(140),
-      accent: _Accent.peach,
-    ),
-    _Suggestion(
-      icon: Icons.bakery_dining_outlined,
-      title: strings.swapBreadTitle,
-      body: strings.swapBreadBody,
-      savings: strings.savings(60),
-      accent: _Accent.mint,
-    ),
-    _Suggestion(
-      icon: Icons.icecream_outlined,
-      title: strings.swapExampleTitle,
-      body: strings.swapExampleBody,
-      savings: strings.savings(80),
-      accent: _Accent.peach,
-    ),
-  ];
+  Future<void> _generate() async {
+    if (_busy) return;
 
-  List<_Suggestion> _recipeItems(AppStrings strings) => [
-    _Suggestion(
-      icon: Icons.soup_kitchen_outlined,
-      title: strings.recipeExampleTitle,
-      body: strings.recipeExampleBody,
-      savings: strings.savings(210),
-      accent: _Accent.mint,
-    ),
-    _Suggestion(
-      icon: Icons.egg_alt_outlined,
-      title: strings.recipeFulTitle,
-      body: strings.recipeFulBody,
-      savings: strings.savings(150),
-      accent: _Accent.peach,
-    ),
-    _Suggestion(
-      icon: Icons.set_meal_outlined,
-      title: strings.recipeChickenTitle,
-      body: strings.recipeChickenBody,
-      savings: strings.savings(180),
-      accent: _Accent.mint,
-    ),
-  ];
-}
+    final profile = ref.read(profileProvider).value;
 
-enum _Accent { mint, peach }
+    if (profile == null) {
+      setState(() => _error = 'Complete your profile first.');
+      return;
+    }
 
-class _Suggestion {
-  const _Suggestion({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.savings,
-    required this.accent,
-  });
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
 
-  final IconData icon;
-  final String title;
-  final String body;
-  final String savings;
-  final _Accent accent;
-}
+    setState(() {
+      _busy = true;
+      _error = null;
+      _advice = null;
+    });
 
-class _SuggestionCard extends StatelessWidget {
-  const _SuggestionCard({required this.item});
+    try {
+      final hasKey = await ref.read(hasAiKeyProvider.future);
 
-  final _Suggestion item;
+      if (!mounted) return;
+
+      if (!hasKey) {
+        setState(() {
+          _error = 'Add your Gemini API key in Settings first.';
+        });
+        return;
+      }
+
+      final advice = await ref
+          .read(wellnessAdvisorProvider)
+          .getAdvice(
+            _kind,
+            profile: profile,
+            arabic: arabic,
+            request: _controller.text.trim(),
+          );
+
+      if (mounted) {
+        setState(() => _advice = advice);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Unable to generate advice. Check your API key and connection.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SmartPlateColors>()!;
-    final mint = item.accent == _Accent.mint;
-    final iconBackground = mint
-        ? colors.statusOnTrackBackground
-        : colors.statusOverTargetBackground;
-    final iconColor = mint
-        ? colors.statusOnTrackForeground
-        : colors.statusOverTargetForeground;
+    final profile = ref.watch(profileProvider).value;
+    final advice = _advice;
 
-    return SmartPlateCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: iconBackground,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                ),
-                child: Icon(item.icon, size: 22, color: iconColor),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      item.body,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+      children: [
+        Text(
+          'Healthy alternatives',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 20),
+        SegmentedButton<AdviceKind>(
+          segments: const [
+            ButtonSegment(value: AdviceKind.snackSwap, label: Text('Swaps')),
+            ButtonSegment(value: AdviceKind.recipe, label: Text('Recipes')),
+            ButtonSegment(value: AdviceKind.dailyTip, label: Text('Tips')),
+          ],
+          selected: {_kind},
+          onSelectionChanged: _busy
+              ? null
+              : (value) {
+                  setState(() {
+                    _kind = value.first;
+                    _advice = null;
+                    _error = null;
+                  });
+                },
+        ),
+        const SizedBox(height: 20),
+        SmartPlateCard(
+          child: Text(
+            'Dietary preferences: '
+            '${profile?.restrictions.join(", ") ?? "Not set"}',
           ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: iconBackground,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  item.savings,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: iconColor,
-                    fontWeight: FontWeight.w700,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _controller,
+          enabled: !_busy,
+          maxLength: 300,
+          maxLines: 3,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            hintText: _kind == AdviceKind.snackSwap
+                ? 'What snack would you like to replace?'
+                : 'What would you like help with?',
+          ),
+          onChanged: (_) {
+            setState(() {
+              _advice = null;
+              _error = null;
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busy ? null : _generate,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('Generate suggestion'),
+        ),
+        if (_busy)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (_error != null)
+          Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
+        if (advice != null) ...[
+          const SizedBox(height: 20),
+          SmartPlateCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (advice.title.isNotEmpty)
+                  Text(
+                    advice.title,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: colors.textTertiary,
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(advice.text),
+                if (advice.ingredients.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text('Ingredients'),
+                  for (final ingredient in advice.ingredients)
+                    Text('- $ingredient'),
+                ],
+                if (advice.steps.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text('Instructions'),
+                  for (var i = 0; i < advice.steps.length; i++)
+                    Text('${i + 1}. ${advice.steps[i]}'),
+                ],
+              ],
+            ),
           ),
         ],
-      ),
+        const SizedBox(height: 20),
+        OutlinedButton(
+          onPressed: widget.onOpenMeal,
+          child: const Text('Log a meal'),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'General wellness suggestions, not medical advice.',
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
   }
 }
