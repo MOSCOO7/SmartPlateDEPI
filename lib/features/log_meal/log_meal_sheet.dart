@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ai/meal_parse_result.dart';
+import '../../ai/meal_parser.dart';
 import '../../app/app_strings.dart';
 import '../../logic/network/api_exceptions.dart';
 import '../../logic/services/daily_nutrition_service.dart';
@@ -102,7 +103,7 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
     };
   }
 
-  Future<void> _calculate() async {
+  Future<void> _calculate(MealParser parser) async {
     if (_busy || _controller.text.trim().isEmpty) return;
 
     final strings = AppStrings.of(context);
@@ -114,7 +115,6 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
     });
 
     try {
-      final parser = await ref.read(mealParserProvider.future);
       final result = await parser.parse(_controller.text);
 
       if (!mounted) return;
@@ -216,6 +216,8 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
+    final parserState = ref.watch(mealParserProvider);
+    final parser = parserState.asData?.value;
     final meal = _preview;
     final totals = meal?.totals;
 
@@ -304,17 +306,25 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _busy || _controller.text.trim().isEmpty
+              onPressed:
+                  _busy || parser == null || _controller.text.trim().isEmpty
                   ? null
-                  : _calculate,
+                  : () => _calculate(parser),
               child: Text(
                 strings.text('Calculate nutrition', 'احسب القيم الغذائية'),
               ),
             ),
-            if (_busy)
+            if (_busy || parserState.isLoading)
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Center(child: CircularProgressIndicator()),
+              ),
+            if (parserState.hasError)
+              TextButton(
+                onPressed: () => ref.invalidate(foodsProvider),
+                child: Text(
+                  strings.text('Retry loading foods', 'أعد تحميل الأطعمة'),
+                ),
               ),
             if (_error != null)
               Padding(

@@ -186,8 +186,8 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
                 child: Text(strings.text('Delete key', 'احذف المفتاح')),
               ),
               if (_busy) const LinearProgressIndicator(),
-              if (_busy) const LinearProgressIndicator(),
-              if (_message != null) Text(_message!),
+              if (_message != null)
+                Semantics(liveRegion: true, child: Text(_message!)),
             ],
           );
         },

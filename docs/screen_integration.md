@@ -32,6 +32,10 @@ Run `flutter pub get`, `flutter analyze --no-fatal-infos`, and `flutter test`. T
 
 Dependency resolution succeeded with Flutter 3.50.1 and Dart 3.14.0. The 363 existing tests passed. Static analysis reported 28 informational deprecation notices and zero warnings or errors.
 
+### Development verification
+
+The debug APK built and installed on emulator-5554 and displayed the first setup step. The later widget run reproduced a first-use meal preview stall and verified the fix. The meal screen now watches the parser for the life of its route, so the food stream can finish loading. Twelve targeted widget and unit tests passed, including onboarding, Log, Check, History, both report periods, and the key settings outcomes. Full device interaction remains pending.
+
 ### Production sign-in
 
 The debug APK inspected on 6 December 2026 has a signing fingerprint that differs from the Android OAuth entry in the local Firebase configuration. The Firebase administrator should compare the certificate of the test build with the registration for `com.smartplate.smartplate`, register the correct debug SHA-1, confirm Google is enabled, and provide the refreshed configuration. Rebuild, then verify Google sign-in, profile and meal persistence, sign-out, and a second test account. [Firebase Android Google sign-in setup](https://firebase.google.com/docs/auth/android/google-signin)
