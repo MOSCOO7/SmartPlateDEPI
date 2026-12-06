@@ -49,6 +49,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _ageController = TextEditingController();
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
+  final _targetWeightController = TextEditingController();
 
   @override
   void initState() {
@@ -61,6 +62,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         profile?.ageForProfile(DateTime.now())?.toString() ?? '';
     _heightController.text = profile?.heightCm?.toString() ?? '';
     _weightController.text = profile?.weightKg?.toString() ?? '';
+    _targetWeightController.text = profile?.targetWeightKg?.toString() ?? '';
     _sex = profile?.sex == 'male' ? 'male' : 'female';
     _activity = profile?.activityLevel?.name ?? 'light';
     _goal = profile?.goal?.name ?? 'lose';
@@ -79,6 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _ageController.dispose();
     _heightController.dispose();
     _weightController.dispose();
+    _targetWeightController.dispose();
     super.dispose();
   }
 
@@ -99,6 +102,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final age = int.tryParse(_numericText(_ageController));
     final height = double.tryParse(_numericText(_heightController));
     final weight = double.tryParse(_numericText(_weightController));
+    final targetText = _numericText(_targetWeightController);
+    final targetWeight = double.tryParse(targetText);
+    final validTargetWeight =
+        targetText.isEmpty ||
+        (targetWeight != null && targetWeight.isFinite && targetWeight > 0);
 
     return age != null &&
         age >= 18 &&
@@ -108,8 +116,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         height > 0 &&
         weight != null &&
         weight.isFinite &&
-        weight > 0;
+        weight > 0 &&
+        validTargetWeight;
   }
+
+  double get _bmi => calc.calculateBmi(
+    weightKg: double.parse(_numericText(_weightController)),
+    heightCm: double.parse(_numericText(_heightController)),
+  );
 
   int get _calorieTarget {
     final sex = _sex == 'male' ? calc.Sex.male : calc.Sex.female;
@@ -167,6 +181,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ageYears: age,
         heightCm: double.parse(_numericText(_heightController)),
         weightKg: double.parse(_numericText(_weightController)),
+        targetWeightKg: double.tryParse(_numericText(_targetWeightController)),
         activityLevel: model.ActivityLevel.values.byName(_activity),
         goal: model.Goal.values.byName(_goal),
         dailyCalorieTarget: _calorieTarget.toDouble(),
@@ -175,7 +190,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
       if (!mounted) return;
 
-      await ref.read(profileRepositoryProvider).saveProfile(profile);
+      await ref
+          .read(profileRepositoryProvider)
+          .saveProfile(
+            profile,
+            clearTargetWeight:
+                existing?.targetWeightKg != null &&
+                profile.targetWeightKg == null,
+          );
 
       if (!mounted) return;
 
@@ -435,11 +457,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             labelText: strings.text('Weight (kg)', 'الوزن (كجم)'),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _targetWeightController,
+          onChanged: (_) => setState(() {}),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: strings.text(
+              'Target weight (kg), optional',
+              'الوزن المستهدف (كجم)، اختياري',
+            ),
+          ),
+        ),
         if (!_validBodyProfile)
           Text(
             strings.text(
-              'Enter an age from 18 to 120 and positive height and weight.',
-              'أدخل عمراً من ١٨ إلى ١٢٠ مع طول ووزن أكبر من صفر.',
+              'Enter an age from 18 to 120 and positive measurements.',
+              'أدخل عمراً من ١٨ إلى ١٢٠ وقياسات أكبر من صفر.',
             ),
           ),
         const SizedBox(height: AppSpacing.xl),
@@ -515,7 +549,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           onPressed: () {
             try {
               final target = _calorieTarget;
-              if (target > 0) {
+              if (target > 0 && _bmi > 0) {
                 setState(() => _step = 2);
               }
             } catch (_) {
@@ -542,6 +576,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     AppStrings strings,
     SmartPlateColors colors,
   ) {
+    final bmi = _bmi;
+    final bmiLabel = switch (calc.bmiCategory(bmi)) {
+      'Underweight' => strings.text('Underweight', 'نقص الوزن'),
+      'Normal' => strings.text('Healthy range', 'ضمن النطاق الصحي'),
+      'Overweight' => strings.text('Overweight', 'وزن زائد'),
+      _ => strings.text('Obesity range', 'ضمن نطاق السمنة'),
+    };
     final options = [
       ('lactose_free', strings.isArabic ? 'خالي من اللاكتوز' : 'Lactose-free'),
       ('less_sugar', strings.isArabic ? 'قليل السكر' : 'Low sugar'),
@@ -616,6 +657,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   Expanded(
                     child: _PreviewStat(label: strings.carbs, value: '-'),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: _PreviewStat(
+                      label: strings.text('BMI', 'مؤشر كتلة الجسم'),
+                      value: '${bmi.toStringAsFixed(1)} · $bmiLabel',
+                    ),
                   ),
                 ],
               ),

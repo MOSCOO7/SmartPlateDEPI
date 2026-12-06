@@ -7,7 +7,10 @@ abstract class ProfileRepository {
 
   Stream<UserProfile?> watchProfile(String userId);
 
-  Future<void> saveProfile(UserProfile profile);
+  Future<void> saveProfile(
+    UserProfile profile, {
+    bool clearTargetWeight = false,
+  });
 }
 
 class FirestoreProfileRepository implements ProfileRepository {
@@ -32,7 +35,10 @@ class FirestoreProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> saveProfile(UserProfile profile) {
+  Future<void> saveProfile(
+    UserProfile profile, {
+    bool clearTargetWeight = false,
+  }) {
     return _profile(profile.id).set({
       if (profile.displayName != null) 'displayName': profile.displayName,
       if (profile.email != null) 'email': profile.email,
@@ -43,6 +49,10 @@ class FirestoreProfileRepository implements ProfileRepository {
       if (profile.ageYears != null) 'ageYears': profile.ageYears,
       if (profile.heightCm != null) 'heightCm': profile.heightCm,
       if (profile.weightKg != null) 'weightKg': profile.weightKg,
+      if (clearTargetWeight)
+        'targetWeightKg': FieldValue.delete()
+      else if (profile.targetWeightKg != null)
+        'targetWeightKg': profile.targetWeightKg,
       if (profile.activityLevel != null)
         'activityLevel': profile.activityLevel == ActivityLevel.veryActive
             ? 'very_active'

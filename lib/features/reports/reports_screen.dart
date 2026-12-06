@@ -196,6 +196,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 : '${profile!.weightKg} ${strings.text('kg', 'كجم')}',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
+          if (profile?.targetWeightKg case final targetWeight?)
+            Text(
+              '${strings.text('Target weight', 'الوزن المستهدف')} '
+              '${targetWeight.toStringAsFixed(1)} ${strings.text('kg', 'كجم')}',
+            ),
         ],
       ),
     );

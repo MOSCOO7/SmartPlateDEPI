@@ -13,6 +13,7 @@ The calculation logic is implemented in pure Dart without Flutter dependencies.
 ## File Structure
 
 - `lib/logic/calculator.dart` — Calculator implementation.
+- `tool/calculator_example.dart` — Console examples. Run with `dart run tool/calculator_example.dart`.
 - `test/calculator_test.dart` — Automated unit tests.
 - `docs/calculator.md` — Documentation and integration guide.
 

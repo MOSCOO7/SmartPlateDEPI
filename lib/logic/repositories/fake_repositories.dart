@@ -8,6 +8,25 @@ import 'foods_repository.dart';
 import 'meals_repository.dart';
 import 'profile_repository.dart';
 
+Stream<T> _watchUserChanges<T>(
+  Stream<String> changes,
+  String userId,
+  T Function() read,
+) async* {
+  final updates = StreamController<T>();
+  final subscription = changes
+      .where((id) => id == userId)
+      .map((_) => read())
+      .listen(updates.add, onError: updates.addError, onDone: updates.close);
+  try {
+    yield read();
+    yield* updates.stream;
+  } finally {
+    await subscription.cancel();
+    if (!updates.isClosed) unawaited(updates.close());
+  }
+}
+
 class FakeProfileRepository implements ProfileRepository {
   FakeProfileRepository({Map<String, UserProfile>? profiles})
     : _profiles = Map.of(profiles ?? {});
@@ -21,17 +40,35 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Stream<UserProfile?> watchProfile(String userId) async* {
-    yield _profiles[userId];
-
-    yield* _changes.stream
-        .where((id) => id == userId)
-        .map((_) => _profiles[userId]);
+  Stream<UserProfile?> watchProfile(String userId) {
+    return _watchUserChanges(_changes.stream, userId, () => _profiles[userId]);
   }
 
   @override
-  Future<void> saveProfile(UserProfile profile) async {
-    _profiles[profile.id] = profile;
+  Future<void> saveProfile(
+    UserProfile profile, {
+    bool clearTargetWeight = false,
+  }) async {
+    final existing = _profiles[profile.id];
+    _profiles[profile.id] = UserProfile(
+      id: profile.id,
+      displayName: profile.displayName ?? existing?.displayName,
+      email: profile.email ?? existing?.email,
+      photoUrl: profile.photoUrl ?? existing?.photoUrl,
+      sex: profile.sex ?? existing?.sex,
+      birthDate: profile.birthDate ?? existing?.birthDate,
+      ageYears: profile.ageYears ?? existing?.ageYears,
+      heightCm: profile.heightCm ?? existing?.heightCm,
+      weightKg: profile.weightKg ?? existing?.weightKg,
+      targetWeightKg: clearTargetWeight
+          ? null
+          : profile.targetWeightKg ?? existing?.targetWeightKg,
+      activityLevel: profile.activityLevel ?? existing?.activityLevel,
+      goal: profile.goal ?? existing?.goal,
+      dailyCalorieTarget:
+          profile.dailyCalorieTarget ?? existing?.dailyCalorieTarget,
+      restrictions: List.unmodifiable(profile.restrictions),
+    );
     _changes.add(profile.id);
   }
 
@@ -137,12 +174,12 @@ class FakeMealsRepository implements MealsRepository {
     String userId,
     DateTime start,
     DateTime end,
-  ) async* {
-    yield _forRange(userId, start, end);
-
-    yield* _changes.stream
-        .where((id) => id == userId)
-        .map((_) => _forRange(userId, start, end));
+  ) {
+    return _watchUserChanges(
+      _changes.stream,
+      userId,
+      () => _forRange(userId, start, end),
+    );
   }
 
   @override
