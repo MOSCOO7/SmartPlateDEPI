@@ -40,6 +40,7 @@ class FirestoreProfileRepository implements ProfileRepository {
       if (profile.sex != null) 'sex': profile.sex,
       if (profile.birthDate != null)
         'birthDate': Timestamp.fromDate(profile.birthDate!),
+      if (profile.ageYears != null) 'ageYears': profile.ageYears,
       if (profile.heightCm != null) 'heightCm': profile.heightCm,
       if (profile.weightKg != null) 'weightKg': profile.weightKg,
       if (profile.activityLevel != null)
@@ -49,6 +50,7 @@ class FirestoreProfileRepository implements ProfileRepository {
       if (profile.goal != null) 'goal': profile.goal!.name,
       if (profile.dailyCalorieTarget != null)
         'dailyCalorieTarget': profile.dailyCalorieTarget,
+      'restrictions': profile.restrictions,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

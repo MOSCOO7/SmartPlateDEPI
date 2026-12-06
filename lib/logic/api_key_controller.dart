@@ -91,10 +91,15 @@ class ApiKeySettings extends AsyncNotifier<ApiKeyState> {
     if (key == null) return null;
 
     state = AsyncData(_current.copyWith(testing: true, clearTest: true));
-    final result = await ref.read(apiKeyTesterProvider).test(provider, key);
-    if (!ref.mounted) return result;
-    state = AsyncData(_current.copyWith(testing: false, lastTest: result));
-    return result;
+    KeyTestResult? result;
+    try {
+      result = await ref.read(apiKeyTesterProvider).test(provider, key);
+      return result;
+    } finally {
+      if (ref.mounted) {
+        state = AsyncData(_current.copyWith(testing: false, lastTest: result));
+      }
+    }
   }
 
   Future<void> deleteKey() async {
