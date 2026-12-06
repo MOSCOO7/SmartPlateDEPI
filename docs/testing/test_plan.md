@@ -6,7 +6,7 @@ The test baseline is screen integration commit `2a6a717`. The [requirements spec
 
 Verify that a user can configure a body profile, calculate a daily target, log food, check a planned meal, understand their daily and period summaries, and control the optional Gemini integration. Verify data accuracy, account isolation, safe error handling, English and Arabic, keyboard and accessibility behavior, and the four appearance settings.
 
-The production scope includes Google sign-in, Firestore profile and meal writes, owner rules, offline synchronization, the shared food catalog, supported external lookup, and Gemini requests. The development scope covers the Flutter UI and business logic with in-memory repositories and controlled network responses. Photo and barcode scanning, release signing, and verification of medical outcomes are outside this execution cycle. Draft gaps for target weight, display of BMI, and custom recipe creation stay visible in the matrix.
+The production scope includes Google sign-in, Firestore profile and meal writes, owner rules, offline synchronization, the shared food catalog, supported external lookup, and Gemini requests. The development scope covers the Flutter UI and business logic with in-memory repositories and controlled network responses. Photo and barcode scanning, release signing, and verification of medical outcomes are outside this execution cycle. The traceability matrix records the verified target weight and BMI changes, and keeps the unresolved custom authoring scope visible.
 
 ## Environments and data
 
@@ -44,4 +44,4 @@ Run `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, and `
 
 ## Execution summary
 
-The baseline passed 363 existing tests. The development debug APK built, installed and displayed its first onboarding screen. The [execution report](test_execution_report.md) records the exact status and remaining verification. Widget coverage, iOS checks, and successful production persistence require additional evidence.
+The latest full suite passed 384 tests. The [workbook](test_cases.xlsx) and [CSV](test_cases.csv) contain all 59 cases. The [execution report](test_execution_report.md) records the native development run, measured coverage and a step-by-step phone checklist. Production account persistence and live API requests require authorized access. Use the XLSX to import the workbook into Google Sheets or use the CSV for the case list only.
