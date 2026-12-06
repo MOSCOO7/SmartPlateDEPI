@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../logic/providers.dart';
 
 import '../../app/app_strings.dart';
 import '../../app/app_theme.dart';
@@ -10,7 +13,7 @@ import '../../widgets/brand_logo.dart';
 import '../../widgets/charts.dart';
 import '../../widgets/smart_plate_card.dart';
 
-class ReportsScreen extends StatefulWidget {
+class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({
     required this.locale,
     required this.appearanceMode,
@@ -31,10 +34,10 @@ class ReportsScreen extends StatefulWidget {
   final VoidCallback? onEditProfile;
 
   @override
-  State<ReportsScreen> createState() => _ReportsScreenState();
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String _range = 'week';
 
   @override
@@ -45,10 +48,76 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final wide = width >= 700;
     final horizontal = wide ? 28.0 : 20.0;
 
-    final profile = MockSmartPlateData.profile;
-    final overview = MockSmartPlateData.weeklyOverview;
-    final weight = MockSmartPlateData.weightSummary;
-    final macros = MockSmartPlateData.macroSplit;
+    final profileState = ref.watch(profileProvider);
+
+    final reportState = _range == 'week'
+        ? ref.watch(weeklyReportProvider)
+        : ref.watch(monthlyReportProvider);
+
+    if (profileState.hasError || reportState.hasError) {
+      return Center(
+        child: FilledButton(
+          onPressed: () {
+            ref.invalidate(profileProvider);
+            ref.invalidate(weeklyReportProvider);
+            ref.invalidate(monthlyReportProvider);
+          },
+          child: const Text('Retry loading reports'),
+        ),
+      );
+    }
+
+    if (profileState.isLoading || reportState.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final profile = profileState.value;
+    final report = reportState.requireValue;
+    final target = report.target;
+
+    final name = profile?.displayName ?? 'User';
+
+    final proteinEnergy = report.totals.proteinG * 4;
+    final carbsEnergy = report.totals.carbsG * 4;
+    final fatEnergy = report.totals.fatG * 9;
+
+    final macroEnergy = proteinEnergy + carbsEnergy + fatEnergy;
+
+    final proteinPercent = macroEnergy > 0
+        ? (proteinEnergy / macroEnergy * 100).round()
+        : 0;
+
+    final carbsPercent = macroEnergy > 0
+        ? (carbsEnergy / macroEnergy * 100).round()
+        : 0;
+
+    final fatPercent = macroEnergy > 0
+        ? 100 - proteinPercent - carbsPercent
+        : 0;
+
+    final macros = MockMacroSplit(
+      proteinPercent: proteinPercent,
+      carbsPercent: carbsPercent,
+      fatPercent: fatPercent,
+      calories: report.totals.calories.round(),
+    );
+
+    final overview = MockWeeklyOverview(
+      averageCalories: report.averageDailyCalories.round(),
+      targetCalories: target?.round() ?? 0,
+      underTarget: 0,
+      daysOnTrack: report.daysWithinTarget ?? 0,
+      totalDays: report.totalDays,
+      points: report.entries.map((entry) {
+        final label = '${entry.date.day}/${entry.date.month}';
+
+        return MockChartPoint(
+          labelEn: label,
+          labelAr: label,
+          calories: entry.calories.round(),
+        );
+      }).toList(),
+    );
 
     final chartCard = SmartPlateCard(
       child: Column(
@@ -59,16 +128,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
               Expanded(
                 child: Text(
                   strings.caloriesPerDay,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
                 strings.targetLine(formatThousands(overview.targetCalories)),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.textTertiary),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textTertiary),
               ),
             ],
           ),
@@ -95,74 +162,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  strings.weight,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 9,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.statusOnTrackBackground,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  '${weight.changeKg > 0 ? '+' : ''}${formatKg(weight.changeKg)} kg',
-                  style: AppTypography.tabular(
-                    Theme.of(context).textTheme.labelSmall!.copyWith(
-                      color: colors.statusOnTrackForeground,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '${formatKg(weight.currentKg)} kg',
-                style: AppTypography.tabular(
-                  Theme.of(context).textTheme.headlineMedium!.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          WeightSparkline(values: weight.points),
-          const SizedBox(height: AppSpacing.xs),
+          Text(strings.weight, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
           Text(
-            strings.toGoal(formatKg(weight.toGoalKg)),
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+            profile?.weightKg == null
+                ? 'Not recorded'
+                : '${profile!.weightKg} kg',
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
+          const SizedBox(height: 8),
+          const Text('Weight history is not available yet.'),
         ],
       ),
     );
-
     final macroCard = SmartPlateCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             strings.macroSplit,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -219,7 +239,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PageHeader(
-                eyebrow: strings.reportsPeriod,
+                eyebrow: _range == 'week' ? 'Last 7 days' : 'Last 30 days',
                 title: strings.reports,
                 trailing: widget.onEditProfile == null
                     ? null
@@ -230,12 +250,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              _ProfileCard(
-                strings: strings,
-                profile: profile,
-                userName: widget.userName,
-                onUserNameChanged: widget.onUserNameChanged,
-                onEditProfile: widget.onEditProfile,
+              SmartPlateCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    Text('Goal: ${profile?.goal?.name ?? "Not set"}'),
+                    Text(
+                      target == null
+                          ? 'Calorie target not set'
+                          : 'Daily target: ${target.round()} kcal',
+                    ),
+                    Text(
+                      'Restrictions: ${profile?.restrictions.join(", ") ?? ""}',
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Align(
@@ -274,7 +305,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              strings.underTarget(overview.underTarget),
+                              '${report.loggedDays} logged days',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: colors.statusOnTrackForeground,
@@ -298,7 +329,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              '${overview.daysOnTrack} ${strings.ofDays(overview.totalDays)}',
+                              target == null
+                                  ? 'Not set'
+                                  : '${overview.daysOnTrack} / ${report.loggedDays}',
                               style: AppTypography.tabular(
                                 Theme.of(context).textTheme.headlineMedium!
                                     .copyWith(fontWeight: FontWeight.w700),
@@ -307,7 +340,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             const SizedBox(height: AppSpacing.xs),
                             Row(
                               children: [
-                                for (var i = 0; i < overview.totalDays; i++)
+                                for (
+                                  var i = 0;
+                                  i < overview.totalDays && i < 7;
+                                  i++
+                                )
                                   Container(
                                     width: 8,
                                     height: 8,
@@ -427,159 +464,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({
-    required this.strings,
-    required this.profile,
-    this.userName,
-    this.onUserNameChanged,
-    this.onEditProfile,
-  });
-
-  final AppStrings strings;
-  final MockUserProfile profile;
-  final String? userName;
-  final ValueChanged<String>? onUserNameChanged;
-  final VoidCallback? onEditProfile;
-
-  Future<void> _editName(BuildContext context) async {
-    final initial = userName?.trim().isNotEmpty == true
-        ? userName!.trim()
-        : profile.name(strings.isArabic);
-    var editedName = initial;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(strings.yourName),
-          content: TextFormField(
-            initialValue: initial,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(hintText: strings.nameHint),
-            onChanged: (value) => editedName = value,
-            onFieldSubmitted: (value) => Navigator.pop(context, value.trim()),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, editedName.trim()),
-              child: Text(strings.save),
-            ),
-          ],
-        );
-      },
-    );
-    if (result == null) return;
-    final trimmed = result.trim();
-    if (trimmed.isEmpty) return;
-    onUserNameChanged?.call(trimmed);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SmartPlateColors>()!;
-    final displayName = userName?.trim().isNotEmpty == true
-        ? userName!.trim()
-        : profile.name(strings.isArabic);
-    final initial = displayName.characters.first.toUpperCase();
-    return SmartPlateCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppChrome.mint,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  initial,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppChrome.forest,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${formatKg(profile.weightKg)} → '
-                      '${formatKg(profile.goalWeightKg)} kg',
-                      style: AppTypography.tabular(
-                        Theme.of(context).textTheme.bodyMedium!.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onUserNameChanged != null)
-                OutlinedButton(
-                  onPressed: () => _editName(context),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 16,
-                    ),
-                  ),
-                  child: Text(strings.edit),
-                )
-              else if (onEditProfile != null)
-                OutlinedButton(
-                  onPressed: onEditProfile,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 16,
-                    ),
-                  ),
-                  child: Text(strings.edit),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              TagChip(
-                label:
-                    '${profile.goal(strings.isArabic)} · '
-                    '${strings.kcalPerDay(formatThousands(profile.targetCalories))}',
-                background: colors.surfaceSecondary,
-                foreground: colors.textPrimary,
-              ),
-              TagChip(
-                label: profile.restriction(strings.isArabic),
-                background: colors.statusOnTrackBackground,
-                foreground: colors.statusOnTrackForeground,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MacroLegendRow extends StatelessWidget {
   const _MacroLegendRow({
     required this.label,
@@ -612,9 +496,8 @@ class _MacroLegendRow extends StatelessWidget {
         Text(
           '$percent%',
           style: AppTypography.tabular(
-            Theme.of(
-              context,
-            ).textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w700),
+            Theme.of(context).textTheme.labelLarge!
+                .copyWith(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -658,9 +541,8 @@ class _SettingsRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   subtitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textTertiary),
                 ),
               ],
             ),
