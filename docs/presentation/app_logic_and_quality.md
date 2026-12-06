@@ -25,7 +25,7 @@ I implemented the shared Dio client and interceptors, body calculator, repositor
 | Full automated suite with coverage | 379 passed and zero failed. Includes seven widget cases and the full development journey. |
 | Analyzer | Zero errors, zero warnings, 29 informational notices. |
 | Line coverage | 3,551 of 4,506 measured lines across 68 files, or 78.81%. Calculator coverage is 38 of 38 measured lines. |
-| Android development verification | A debug build installed and displayed setup. The Android integration runs reached History after setup and meal checking. The device runner could not locate the saved row after search. The full development journey passed under the widget runner. |
+| Android development verification | A debug build installed and displayed setup. The full development journey passed on emulator-5554 after the History search runner was corrected in commit 106f79a. |
 | Live production verification | Firebase Google OAuth and production persistence need approved configuration and test access. Live Gemini and remote nutrition lookups need authorized credentials. |
 
 The defect review addressed a first-use meal-loading stall, account-scoped route cleanup, repository update races, profile merging, target and BMI presentation, and key feedback. The seven- and thirty-day report views preserve missing entries. The test plan tracks additional verification for offline synchronization, performance, accessibility and iOS.
