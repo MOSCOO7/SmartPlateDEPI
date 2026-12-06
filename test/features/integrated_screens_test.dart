@@ -30,6 +30,7 @@ const _profile = UserProfile(
   ageYears: 30,
   heightCm: 180,
   weightKg: 80,
+  targetWeightKg: 75,
   activityLevel: ActivityLevel.veryActive,
   goal: Goal.lose,
   dailyCalorieTarget: 2500,
@@ -173,17 +174,20 @@ void registerDevelopmentFlow() {
     expect(tester.widget<FilledButton>(_filled('Continue')).onPressed, isNull);
 
     await _enter(tester, 'Age', '30');
+    await _enter(tester, 'Target weight (kg), optional', '74');
     await _tap(tester, find.text('Male'));
     await _tap(tester, _filled('Continue'));
     await _tap(tester, find.text('Moderately active'));
     await _tap(tester, _filled('Continue'));
     expect(find.text('2259 kcal'), findsOneWidget);
+    expect(find.text('24.7 · Healthy range'), findsOneWidget);
     await _tap(tester, _filled('Start SmartPlate'));
 
     final profile = await profiles.getProfile('demo_user');
     expect(profile?.ageYears, 30);
     expect(profile?.birthDate, isNull);
     expect(profile?.dailyCalorieTarget, 2259);
+    expect(profile?.targetWeightKg, 74);
     expect(find.text('No meals today'), findsOneWidget);
 
     await _tap(tester, find.text('Log a meal').hitTestable());
@@ -206,7 +210,9 @@ void registerDevelopmentFlow() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(
-      (await meals.watchMealsForDay('demo_user', DateTime.now()).first),
+      await tester.runAsync(
+        () => meals.watchMealsForDay('demo_user', DateTime.now()).first,
+      ),
       hasLength(1),
     );
 
@@ -219,18 +225,34 @@ void registerDevelopmentFlow() {
     await tester.enterText(search, 'missing food');
     await tester.pumpAndSettle();
     expect(find.text('No matching meals'), findsOneWidget);
+    final editor = find.descendant(
+      of: search,
+      matching: find.byType(EditableText),
+    );
+    final searchFocus = tester.widget<EditableText>(editor).focusNode;
+    expect(searchFocus.hasFocus, isTrue);
     await _tab(tester, 'Today');
+    expect(searchFocus.hasFocus, isFalse);
     await _tab(tester, 'History');
     expect(tester.widget<TextField>(search).controller?.text, 'missing food');
     await tester.enterText(search, 'chicken');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await _tap(
-      tester,
-      find.descendant(
-        of: history,
-        matching: find.textContaining('Chicken breast'),
-      ),
+
+    final mealCard = find.descendant(
+      of: history,
+      matching: find.textContaining('Chicken breast'),
     );
+    if (mealCard.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        mealCard,
+        100,
+        scrollable: find
+            .descendant(of: history, matching: find.byType(Scrollable))
+            .first,
+      );
+    }
+    await _tap(tester, mealCard);
     expect(find.text('377.5 kcal').hitTestable(), findsOneWidget);
     Navigator.of(tester.element(find.text('377.5 kcal').hitTestable())).pop();
     await tester.pumpAndSettle();
@@ -293,6 +315,13 @@ void main() {
       tester.widget<TextField>(_field('Weight (kg)')).controller?.text,
       '80.0',
     );
+    expect(
+      tester
+          .widget<TextField>(_field('Target weight (kg), optional'))
+          .controller
+          ?.text,
+      '75.0',
+    );
     await _enter(tester, 'Your name', 'Temporary draft');
     await _tap(tester, find.byTooltip('Cancel'));
     expect(
@@ -302,6 +331,7 @@ void main() {
 
     await _tap(tester, find.text('Edit'));
     await _enter(tester, 'Your name', 'Updated User');
+    await _enter(tester, 'Target weight (kg), optional', '');
     await _tap(tester, _filled('Continue'));
     expect(find.text('Very active'), findsOneWidget);
     await _tap(tester, _filled('Continue'));
@@ -317,6 +347,7 @@ void main() {
     expect(saved?.activityLevel, ActivityLevel.veryActive);
     expect(saved?.email, _profile.email);
     expect(saved?.restrictions, _profile.restrictions);
+    expect(saved?.targetWeightKg, isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -347,7 +378,9 @@ void main() {
       meals.allowSave.complete();
       await tester.pumpAndSettle();
       expect(
-        (await meals.watchMealsForDay('demo_user', DateTime.now()).first),
+        await tester.runAsync(
+          () => meals.watchMealsForDay('demo_user', DateTime.now()).first,
+        ),
         hasLength(1),
       );
       expect(find.byType(LogMealScreen), findsNothing);

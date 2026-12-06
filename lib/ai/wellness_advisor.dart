@@ -121,11 +121,8 @@ String buildAdviceInput(
   required bool arabic,
   String request = '',
 }) {
-  final born = profile.birthDate;
-  final now = DateTime.now();
-  final minor =
-      born != null &&
-      DateTime(born.year + 18, born.month, born.day).isAfter(now);
+  final age = profile.ageForProfile(DateTime.now());
+  final minor = age != null && age < 18;
 
   // Nobody under 18 gets weight-loss advice.
   final goal = switch (profile.goal) {
