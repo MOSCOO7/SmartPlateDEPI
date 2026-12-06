@@ -28,7 +28,7 @@ The latest fetched team revision includes Ahmed's food lookup and wellness work 
 | 10. Unit, widget and integration tests | Complete and verified | 375 passing tests in the test assignment, then 379 in the bug-fix revision. The Android entry point exists and the device outcome is recorded below. | `feature/unit-widget-tests`, `15c24f8`, [PR #8](https://github.com/MOSCOO7/SmartPlateDEPI/pull/8) |
 | 11. Bug reports and fixes | Implemented, verification pending | 13 issue entries, reproduced fixes and verified Android regression. Live services remain pending. | `fix/bug-reports-and-fixes`, `376c1a2` and `106f79a`, [PR #9](https://github.com/MOSCOO7/SmartPlateDEPI/pull/9) |
 | 12. Present app logic and quality | Complete and verified | Five-minute notes, demo, examiner Q&A and a verified editable 12-slide deck. | `docs/app-logic-presentation`, `2b5f654` and `c295e8b`, [PR #10](https://github.com/MOSCOO7/SmartPlateDEPI/pull/10) |
-| 13. All my work is complete | Blocked | Verification and handover submitted. Remaining live and device criteria require verification or project-manager acceptance. | [Handover review](https://github.com/MOSCOO7/SmartPlateDEPI/pulls?q=is%3Apr+head%3Adocs%2Ffinal-handover) |
+| 13. All my work is complete | Blocked | Verification and handover submitted. Remaining live and device criteria require verification or project-manager acceptance. | [PR #11](https://github.com/MOSCOO7/SmartPlateDEPI/pull/11) |
 
 ## Verification results
 
@@ -91,7 +91,7 @@ Use the device ID reported by Flutter. The reference profile and meal inputs are
 
 ## Firebase administrator follow-up
 
-Compare the debug certificate with the Firebase Android app registration for `com.smartplate.smartplate`. The inspected debug APK had SHA-1 `E0:9C:34:4F:51:26:2B:DD:A4:CA:96:CF:9C:73:FC:07:DF:58:CA:A1` and SHA-256 `0A:A9:2D:5B:8E:FD:FB:65:78:A8:EF:A6:32:2A:84:D9:4C:AB:D8:62:8A:64:7E:7E:55:44:AE:DB:4F:8E:49:71`. Confirm the certificate of the build used for the next test, enable the Google provider, refresh the Android Firebase configuration and repeat sign-in and two-account persistence with approved test identities. [Firebase Android Google sign-in setup](https://firebase.google.com/docs/auth/android/google-signin)
+Compare the debug certificate with the Firebase Android app registration for `com.smartplate.smartplate`. The certificate was rechecked on the final default-entry-point debug APK. Its SHA-1 was `E0:9C:34:4F:51:26:2B:DD:A4:CA:96:CF:9C:73:FC:07:DF:58:CA:A1` and SHA-256 `0A:A9:2D:5B:8E:FD:FB:65:78:A8:EF:A6:32:2A:84:D9:4C:AB:D8:62:8A:64:7E:7E:55:44:AE:DB:4F:8E:49:71`. Confirm the certificate of the build used for the next test, enable the Google provider, refresh the Android Firebase configuration and repeat sign-in and two-account persistence with approved test identities. [Firebase Android Google sign-in setup](https://firebase.google.com/docs/auth/android/google-signin)
 
 ## Final acceptance gates
 
