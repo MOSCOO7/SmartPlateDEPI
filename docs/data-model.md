@@ -19,13 +19,14 @@ foods/{foodId}                      ← shared food list, read-only for the app
 | email              | string    |                                               |
 | photoUrl           | string?   | from Google Sign-In                           |
 | sex                | string    | `male` \| `female`                            |
-| birthDate          | timestamp | used to calculate age                         |
+| birthDate          | timestamp? | retained for existing profiles |
+| ageYears           | number?   | actual age entered on the most recent profile save |
 | heightCm           | number    |                                               |
 | weightKg           | number    | current weight                                |
+| targetWeightKg     | number?   | optional goal weight entered by the user |
 | activityLevel      | string    | `sedentary` \| `light` \| `moderate` \| `active` \| `very_active` |
 | goal               | string    | `lose` \| `maintain` \| `gain`                |
 | dailyCalorieTarget | number    | kcal per day                                  |
-| macroTargets       | map       | `{ proteinG, carbsG, fatG }`                  |
 | restrictions       | array     | strings: `vegetarian`, `lactose_free`, `gluten_free`, `nut_allergy`, `less_sugar`, or the user's own words |
 | createdAt          | timestamp |                                               |
 | updatedAt          | timestamp |                                               |

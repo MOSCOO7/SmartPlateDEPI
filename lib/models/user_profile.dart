@@ -17,6 +17,7 @@ class UserProfile {
     this.ageYears,
     this.heightCm,
     this.weightKg,
+    this.targetWeightKg,
     this.activityLevel,
     this.goal,
     this.dailyCalorieTarget,
@@ -45,6 +46,7 @@ class UserProfile {
 
   final double? heightCm;
   final double? weightKg;
+  final double? targetWeightKg;
   final ActivityLevel? activityLevel;
   final Goal? goal;
   final double? dailyCalorieTarget;
@@ -67,6 +69,7 @@ class UserProfile {
       ageYears: (d['ageYears'] as num?)?.toInt(),
       heightCm: (d['heightCm'] as num?)?.toDouble(),
       weightKg: (d['weightKg'] as num?)?.toDouble(),
+      targetWeightKg: (d['targetWeightKg'] as num?)?.toDouble(),
       activityLevel: switch (d['activityLevel']) {
         'very_active' => ActivityLevel.veryActive,
         final String s => ActivityLevel.values.asNameMap()[s],

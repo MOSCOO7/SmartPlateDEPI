@@ -9,7 +9,10 @@ void main() {
   });
 
   test('legacy birth dates derive an age using the birthday boundary', () {
-    final profile = UserProfile(id: 'test-uid', birthDate: DateTime(1996, 12, 6));
+    final profile = UserProfile(
+      id: 'test-uid',
+      birthDate: DateTime(1996, 12, 6),
+    );
     expect(profile.ageForProfile(DateTime(2026, 12, 5)), 29);
     expect(profile.ageForProfile(DateTime(2026, 12, 6)), 30);
   });

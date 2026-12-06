@@ -287,6 +287,12 @@ class _AppShellState extends State<_AppShell> {
     }
   }
 
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
+  }
+
   List<AppNavItem> _navItems(AppStrings strings) => [
     AppNavItem(
       label: strings.today,
@@ -368,7 +374,7 @@ class _AppShellState extends State<_AppShell> {
       userName: widget.userName,
       onLogMeal: () => _openMealFlow(MealFlowMode.log),
       onCheckMeal: () => _openMealFlow(MealFlowMode.check),
-      onOpenHistory: () => setState(() => _selectedIndex = 1),
+      onOpenHistory: () => _selectTab(1),
     ),
     const HistoryScreen(),
     AlternativesScreen(onOpenMeal: () => _openMealFlow(MealFlowMode.log)),
@@ -409,7 +415,7 @@ class _AppShellState extends State<_AppShell> {
                 groupAlignment: -0.72,
                 onDestinationSelected: (index) {
                   AppHaptics.selection();
-                  setState(() => _selectedIndex = index);
+                  _selectTab(index);
                 },
                 leading: _RailBrand(extended: extendedRail),
                 destinations: [
@@ -459,7 +465,7 @@ class _AppShellState extends State<_AppShell> {
               selectedIndex: _selectedIndex,
               onSelected: (index) {
                 AppHaptics.selection();
-                setState(() => _selectedIndex = index);
+                _selectTab(index);
               },
             ),
     );
