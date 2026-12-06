@@ -20,11 +20,11 @@ I implemented the shared Dio client and interceptors, body calculator, repositor
 
 ## Quality evidence
 
-| Check | Result on `376c1a2` |
+| Check | Result from the 6 December 2026 acceptance run |
 | --- | --- |
-| Full automated suite with coverage | 379 passed and zero failed. Includes seven widget cases and the full development journey. |
-| Analyzer | Zero errors, zero warnings, 29 informational notices. |
-| Line coverage | 3,551 of 4,506 measured lines across 68 files, or 78.81%. Calculator coverage is 38 of 38 measured lines. |
+| Full automated suite with coverage | 384 passed and zero failed. Includes result cards, Arabic RTL, and five History layouts at 360, 619, 620, 979 and 980 logical pixels. |
+| Analyzer | Zero errors, zero warnings, 30 informational notices. |
+| Line coverage | 3,558 of 4,506 measured lines across 68 files, or 78.96%. Calculator coverage is 38 of 38 measured lines. |
 | Android development verification | A debug build installed and displayed setup. The full development journey passed on emulator-5554 after the History search runner was corrected in commit 106f79a. |
 | Live production verification | Firebase Google OAuth and production persistence need approved configuration and test access. Live Gemini and remote nutrition lookups need authorized credentials. |
 
