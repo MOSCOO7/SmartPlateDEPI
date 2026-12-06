@@ -34,7 +34,7 @@ The 363-test total is a runner result. Individual cases are marked Pass only whe
 | Dependencies and analysis | Offline dependency resolution passed. Zero analyzer errors and warnings. The Flutter SDK reports 30 informational deprecations. |
 | Full suite | 384 tests passed. Includes the saved meal and Check result cards, Arabic RTL and English LTR, and five History grid checks at 360, 619, 620, 979 and 980 logical pixels. |
 | Line coverage | 3,558 of 4,506 lines across 68 measured files (78.96%). Calculator 38/38, meal logging 125/136, daily nutrition 63/67 and reports 76/77. |
-| Native Android development run | The complete development journey passed on a Pixel 6 emulator after the History search fixture was corrected in `106f79a`. |
+| Native Android development run | The complete development journey passed again on Pixel 6 (emulator-5554) at local verification revision `9a79806`. The runner reported one integration test passed after rebuilding and installing the APK. |
 | Production Android startup | The default debug APK initialized Firebase and displayed Google sign-in. |
 | Case catalog | 30 Pass, 2 Fail, 7 Blocked and 20 Not executed. See the [workbook](test_cases.xlsx) for steps, actual results and linked issues. |
 
