@@ -235,7 +235,14 @@ void registerDevelopmentFlow() {
     expect(searchFocus.hasFocus, isFalse);
     await _tab(tester, 'History');
     expect(tester.widget<TextField>(search).controller?.text, 'missing food');
+    await _tap(
+      tester,
+      find.descendant(of: history, matching: find.byTooltip('Close')),
+    );
+    await _tap(tester, search);
     await tester.enterText(search, 'chicken');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller?.text, 'chicken');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
 
