@@ -297,3 +297,78 @@ sequenceDiagram
     N->>S: delete(provider)
     N-->>UI: Clear mask and refresh availability
 ```
+
+## 19. Check before you eat sequence
+
+Check watches the active user's daily summary and compares it with the preview calories. A meal write follows the explicit Save action.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant V as LogMealScreen in check mode
+    participant P as MealParser
+    participant M as MealLoggingService
+    participant C as checkBeforeYouEatProvider
+    participant D as DailyNutritionService
+    participant R as MealsRepository
+    U->>V: Enter meal and calculate
+    V->>P: parse(text)
+    P-->>V: ParsedFoodItem list or error
+    alt Valid parse
+        V->>M: buildMeal with confirmFood callback
+        M-->>V: Valid nutrition preview or feedback
+        opt Preview available
+            V->>C: watch with preview calories
+            C->>C: Read dailyNutritionSummaryProvider
+            alt Summary ready
+                C->>D: checkCalories with current summary and planned calories
+                D-->>C: Projected total and target status
+                C-->>V: Within target, over target or target missing
+            else Summary loading or failed
+                C-->>V: Loading or error
+            end
+            alt Explicit Save
+                U->>V: Save the preview
+                V->>M: saveMeal for current user
+                M->>R: addMeal by UID
+                R-->>M: Success or error
+                M-->>V: Close on success or show retry
+            else Leave the preview
+                U->>V: Close screen
+            end
+        end
+    else Parse failed
+        V-->>U: Show input or parser feedback
+    end
+```
+
+## 20. Meal-entry state diagram
+
+These states describe the observable entry flow. A parsed meal can request candidate confirmation before preview. Save retries reuse the pending meal ID.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Typed: Enter description
+    Typed --> Parsing: Calculate with nonempty input
+    Parsing --> Parsed: MealParser returns MealParsed
+    Parsing --> InputError: Parse or dependency error
+    Parsed --> NeedsChoice: Ambiguous catalog match
+    NeedsChoice --> Parsed: Select a candidate
+    NeedsChoice --> InputError: Dismiss candidate picker
+    Parsed --> Preview: Resolve foods and validate nutrition
+    Parsed --> InputError: Lookup, quantity or nutrient error
+    Preview --> Preview: Watch projected calories in Check mode
+    Preview --> Typed: Change description or meal type
+    Preview --> Confirmed: Tap Save
+    Confirmed --> Saved: Repository write succeeds
+    Confirmed --> SaveError: UID or persistence error
+    SaveError --> Confirmed: Retry Save
+    SaveError --> Typed: Change description
+    InputError --> Typed: Edit or retry
+    Typed --> Cancelled: Leave
+    InputError --> Cancelled: Leave
+    Preview --> Cancelled: Leave before saving
+    SaveError --> Cancelled: Leave
+    Saved --> [*]
+    Cancelled --> [*]
+```

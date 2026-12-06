@@ -69,6 +69,11 @@ classDiagram
     MealsRepository <|.. FakeMealsRepository
     FoodsRepository <|-- FirestoreFoodsRepository
     FoodsRepository <|-- FakeFoodsRepository
+    class UserProfile {
+        +int ageYears
+        +double targetWeightKg
+        +ageForProfile(today)
+    }
     ProfileRepository ..> UserProfile
     MealsRepository ..> Meal
     FoodsRepository ..> Food
@@ -121,6 +126,7 @@ erDiagram
         timestamp birthDate
         number heightCm
         number weightKg
+        number targetWeightKg
         string goal
         number dailyCalorieTarget
         array restrictions
@@ -184,4 +190,80 @@ flowchart LR
     L & C --> Log["LogMealScreen"]
     W --> Advice["AlternativesScreen"]
     P & M -. AsyncError .-> X["Screen retry states"]
+```
+
+## 17. Context-level DFD
+
+SmartPlate exchanges account and nutrition data with the user. Firebase handles authentication and account data. Gemini and external nutrition lookups are conditional.
+
+```mermaid
+flowchart LR
+    U[User]
+    S(("0 · SmartPlate"))
+    F["Firebase Auth and Cloud Firestore"]
+    G["Gemini API"]
+    N["USDA FoodData Central and Open Food Facts"]
+    U -->|Sign-in action, profile inputs, meal text and save intent| S
+    S -->|Profile, meal previews, saved meals, reports and feedback| U
+    S -->|Google credential exchange and UID-scoped repository requests| F
+    F -->|Auth state and document snapshots| S
+    S -->|Optional parsing, translation, advice and key verification| G
+    G -->|Parsed foods, translated names, advice or key status| S
+    S -->|Fallback food names and search queries| N
+    N -->|Food matches and nutrition facts| S
+```
+
+## 18. Level-1 DFD
+
+The numbered processes expand the SmartPlate boundary. Firebase and external services return account or nutrition data. The Gemini key resides in device secure storage.
+
+```mermaid
+flowchart TB
+    U[User]
+    FA[Firebase Authentication]
+    AI[Gemini API]
+    EX["USDA FoodData Central and Open Food Facts"]
+    subgraph S["SmartPlate"]
+      A(("1.0 Authenticate and manage profile"))
+      M(("2.0 Parse and resolve foods"))
+      D(("3.0 Calculate, check and save meals"))
+      R(("4.0 Read Today, History and Reports"))
+      K(("5.0 Manage key and request advice"))
+      KS[("D4 · Device secure key store")]
+    end
+    subgraph FS["Cloud Firestore"]
+      P[("D1 · users by UID")]
+      L[("D2 · meals by UID")]
+      C[("D3 · food catalog and UID custom foods")]
+    end
+    U -->|Google sign-in and profile inputs| A
+    A -->|Route and profile result| U
+    A -->|Google credential| FA
+    FA -->|Authenticated UID and auth state| A
+    A -->|Profile update| P
+    P -->|Live profile and calorie target| A
+    A -->|Current UID| D
+    U -->|Meal text and selected food| M
+    C -->|Catalog and cached food| M
+    M -->|Cache accepted remote food| C
+    M -->|Optional parsing or translation| AI
+    AI -->|Parsed items and translated names| M
+    M -->|Fallback food search| EX
+    EX -->|Matched nutrition facts| M
+    M -->|Validated meal items and totals| D
+    U -->|Check mode and explicit Save action| D
+    D -->|Nutrition preview, projection and save status| U
+    P -->|Daily calorie target| D
+    L -->|Current day meal snapshots| D
+    D -->|Explicit confirmed meal write by UID| L
+    L -->|Day and period snapshots| R
+    P -->|Profile and target| R
+    R -->|Daily totals, saved meals and reports| U
+    U -->|Key action and advice request| K
+    K -->|Write or delete key| KS
+    KS -->|Stored key| K
+    KS -->|Authorized Gemini request credential| M
+    K -->|Advice request or key verification| AI
+    AI -->|Advice response or key status| K
+    K -->|Advice, masked key status and feedback| U
 ```
