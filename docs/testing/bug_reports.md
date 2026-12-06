@@ -108,7 +108,8 @@ Audit baseline is `15c24f8`. Application source and regression tests were review
 - **Expected and actual** The query should stay in the field and a hidden tab should release input focus. Earlier tab handling kept the focus node active. A device execution reached the second search and stopped when its meal row was unavailable to the test finder.
 - **Root cause and fix** Retaining the tab subtree also retained its focus. Navigation now releases focus before selecting another tab. The shared regression dismisses the keyboard before inspecting results and scrolls when necessary.
 - **Changes and evidence** `lib/app/smart_plate_app.dart` and `test/features/integrated_screens_test.dart`. The widget case asserts focus release while preserving the search query.
-- **Status** Fixed in the widget flow. Android rerun pending.
+- **Device confirmation** The diagnostic showed one saved record in both the History provider and repository while the field still held its prior query. The runner now uses Clear, waits for focus, and asserts the replacement text before opening the saved row. The full Android integration case passed on emulator-5554.
+- **Status** Fixed and verified with widget tests and the Android development runner.
 
 ## SP-013. Calculator depends on terminal output
 
@@ -123,7 +124,7 @@ Audit baseline is `15c24f8`. Application source and regression tests were review
 
 | Area | Evidence or remaining work |
 | --- | --- |
-| Build, emulator and VM | Debug development APK built, installed and reached setup. The Android test retry built and ran through profile setup, meal logging and a planned-meal check before the History finder failure. The earlier DevFS disconnect was not reproduced by this run. |
+| Build, emulator and VM | Debug development APK built, installed and reached setup. The final Android integration run passed the complete development journey after correcting how the device runner entered the History search. The earlier DevFS disconnect was not reproduced by this run. |
 | Navigation, auth and account isolation | Tabs and account-scoped routes were exercised, including an injected sign-out and second test account. The live Google credential exchange and two-device isolation remain blocked by SP-011. |
 | Data integrity and dates | Quantity, calculations, report windows, target gaps, duplicate saves and partial profiles have deterministic tests. Device-local midnight rollover, offline remote acknowledgment and production account migrations remain pending. |
 | Network and AI | Fixed fake-response tests cover retries, secret masking, invalid keys, quotas, server errors and response safety. The configured Gemini model and remote food lookup still need authorized live checks. |
