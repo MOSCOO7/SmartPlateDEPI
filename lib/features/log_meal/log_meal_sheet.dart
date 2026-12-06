@@ -1,7 +1,16 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ai/meal_parse_result.dart';
+import '../../app/app_strings.dart';
+import '../../logic/network/api_exceptions.dart';
+import '../../logic/services/daily_nutrition_service.dart';
+import '../../logic/services/meal_logging_service.dart';
+import '../../models/food.dart';
+import '../../widgets/app_segmented.dart';
+import '../../widgets/smart_plate_card.dart';
 import '../../logic/meal_parser_providers.dart';
 import '../../logic/providers.dart';
 import '../../models/meal.dart';
@@ -24,6 +33,7 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
   MealType _type = MealType.lunch;
 
   Meal? _preview;
+  Meal? _pendingSave;
   bool _busy = false;
   String? _error;
 
@@ -39,13 +49,68 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
     super.dispose();
   }
 
+  Future<Food?> _confirmFood(String query, List<Food> choices) {
+    if (!mounted) return Future.value(null);
+
+    return showModalBottomSheet<Food>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        final strings = AppStrings.of(context);
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                title: Text(
+                  strings.text(
+                    'Choose a match for $query',
+                    'اختر نتيجة مطابقة لـ $query',
+                  ),
+                ),
+              ),
+              for (final food in choices)
+                ListTile(
+                  title: Text(strings.isArabic ? food.nameAr : food.nameEn),
+                  subtitle: Text(
+                    '${food.servingSize} ${food.servingUnit} · ${food.perServing.calories.toStringAsFixed(1)} ${strings.kcal}',
+                  ),
+                  onTap: () => Navigator.pop(context, food),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _mealError(AppStrings strings, MealLoggingException error) {
+    if (!strings.isArabic) return error.message;
+    return switch (error.kind) {
+      MealLoggingErrorKind.foodNotFound =>
+        'الطعام غير موجود. جرّب اسماً أكثر تحديداً.',
+      MealLoggingErrorKind.ambiguousFood =>
+        'اختر الطعام المطابق أو اكتب اسماً أكثر تحديداً.',
+      MealLoggingErrorKind.emptyMeal => 'أضف طعاماً واحداً على الأقل.',
+      MealLoggingErrorKind.invalidQuantity => 'أدخل كمية صالحة لكل طعام.',
+      MealLoggingErrorKind.incompatibleUnit ||
+      MealLoggingErrorKind.unknownPortion =>
+        'حدّد الكمية بالجرام أو الملليلتر حسب نوع الطعام.',
+      MealLoggingErrorKind.invalidNutrition =>
+        'تعذّر حساب القيم الغذائية لهذا الطعام.',
+      MealLoggingErrorKind.notAuthenticated => 'سجّل الدخول أولاً.',
+    };
+  }
+
   Future<void> _calculate() async {
     if (_busy || _controller.text.trim().isEmpty) return;
 
+    final strings = AppStrings.of(context);
     setState(() {
       _busy = true;
       _error = null;
       _preview = null;
+      _pendingSave = null;
     });
 
     try {
@@ -54,28 +119,38 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
 
       if (!mounted) return;
 
-      if (result is! MealParsed) {
-        setState(() {
-          _error =
-              'Could not understand this meal. Try specifying food and grams.';
-        });
+      if (result is MealParseError) {
+        setState(
+          () => _error = strings.isArabic
+              ? result.messageAr()
+              : result.messageEn(),
+        );
         return;
       }
 
       final service = ref.read(mealLoggingServiceProvider);
 
       final meal = await service.buildMeal(
-        parsedItems: result.items,
+        parsedItems: (result as MealParsed).items,
         type: _type,
+        confirmFood: _confirmFood,
       );
 
       if (!mounted) return;
 
       setState(() => _preview = meal);
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
+    } on MealLoggingException catch (error) {
+      if (mounted) setState(() => _error = _mealError(strings, error));
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = strings.apiError(error));
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _error = strings.text(
+            'Unable to calculate nutrition. Try again.',
+            'تعذّر حساب القيم الغذائية. حاول مرة أخرى.',
+          ),
+        );
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -87,12 +162,25 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
     final meal = _preview;
     if (_busy || meal == null) return;
 
-    final userId = ref.read(currentUserIdProvider).value;
-
+    final strings = AppStrings.of(context);
+    final userId = ref.read(currentUserIdProvider).asData?.value;
     if (userId == null) {
-      setState(() => _error = 'Please sign in first.');
+      setState(
+        () => _error = strings.text(
+          'Please sign in first.',
+          'سجّل الدخول أولاً.',
+        ),
+      );
       return;
     }
+    final now = DateTime.now();
+    final toSave = _pendingSave ??= Meal(
+      id: '${now.microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}',
+      type: meal.type,
+      eatenAt: now,
+      items: meal.items,
+      source: meal.source,
+    );
 
     setState(() {
       _busy = true;
@@ -102,19 +190,22 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
     try {
       await ref
           .read(mealLoggingServiceProvider)
-          .saveMeal(userId: userId, meal: meal);
+          .saveMeal(userId: userId, meal: toSave);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Meal saved successfully')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.mealSaved)));
 
       Navigator.of(context).pop();
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _error = strings.text(
+            'Unable to save the meal. Try again.',
+            'تعذّر حفظ الوجبة. حاول مرة أخرى.',
+          ),
+        );
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -124,151 +215,214 @@ class _LogMealScreenState extends ConsumerState<LogMealScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final meal = _preview;
     final totals = meal?.totals;
 
-    final check = meal == null
+    final check = meal == null || _mode != MealFlowMode.check
         ? null
         : ref.watch(checkBeforeYouEatProvider(meal.totals.calories));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _mode == MealFlowMode.log ? 'Log a meal' : 'Check before you eat',
+    return PopScope(
+      canPop: _pendingSave == null || !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _mode == MealFlowMode.log
+                ? strings.logAMeal
+                : strings.checkBeforeEating,
+          ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          SegmentedButton<MealFlowMode>(
-            segments: const [
-              ButtonSegment(value: MealFlowMode.log, label: Text('Log meal')),
-              ButtonSegment(
-                value: MealFlowMode.check,
-                label: Text('Check first'),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            AppSegmented<MealFlowMode>(
+              options: [
+                AppSegmentOption(
+                  value: MealFlowMode.log,
+                  label: strings.logMeal,
+                ),
+                AppSegmentOption(
+                  value: MealFlowMode.check,
+                  label: strings.checkFirst,
+                ),
+              ],
+              selected: _mode,
+              onChanged: (value) {
+                if (!_busy) setState(() => _mode = value);
+              },
+            ),
+            const SizedBox(height: 24),
+            Text(
+              strings.whatEating,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              enabled: !_busy,
+              maxLength: maxMealDescriptionLength,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: strings.describeMeal,
+                hintText: strings.text(
+                  '100 g cooked rice, 150 g chicken breast',
+                  '١٠٠ جم أرز مطبوخ، ١٥٠ جم صدر دجاج',
+                ),
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                setState(() {
+                  _preview = null;
+                  _pendingSave = null;
+                  _error = null;
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<MealType>(
+              initialValue: _type,
+              decoration: InputDecoration(labelText: strings.mealType),
+              items: MealType.values.map((type) {
+                return DropdownMenuItem(
+                  value: type,
+                  child: Text(strings.slotLabel(type.name)),
+                );
+              }).toList(),
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() {
+                          _type = value;
+                          _preview = null;
+                          _pendingSave = null;
+                        });
+                      }
+                    },
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _busy || _controller.text.trim().isEmpty
+                  ? null
+                  : _calculate,
+              child: Text(
+                strings.text('Calculate nutrition', 'احسب القيم الغذائية'),
+              ),
+            ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (meal != null && totals != null) ...[
+              const SizedBox(height: 20),
+              Text(
+                strings.reviewMeal,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              for (final item in meal.items)
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      strings.isArabic ? item.nameAr ?? item.name : item.name,
+                    ),
+                    subtitle: Text(item.amountLabel(arabic: strings.isArabic)),
+                    trailing: Text(
+                      '${item.nutrients.calories.toStringAsFixed(1)} ${strings.kcal}',
+                    ),
+                  ),
+                ),
+              SmartPlateCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${totals.calories.toStringAsFixed(1)} ${strings.kcal}',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      Text(
+                        '${strings.protein} ${totals.proteinG.toStringAsFixed(1)} ${strings.grams}',
+                      ),
+                      Text(
+                        '${strings.carbs} ${totals.carbsG.toStringAsFixed(1)} ${strings.grams}',
+                      ),
+                      Text(
+                        '${strings.fat} ${totals.fatG.toStringAsFixed(1)} ${strings.grams}',
+                      ),
+                      if (_mode == MealFlowMode.check && check != null) ...[
+                        const Divider(),
+                        check.when(
+                          loading: () => const CircularProgressIndicator(),
+                          error: (_, _) => Text(
+                            strings.text(
+                              'Unable to check target',
+                              'تعذّر التحقق من الهدف',
+                            ),
+                          ),
+                          data: (result) {
+                            final status = switch (result.status) {
+                              MealCheckStatus.withinTarget =>
+                                strings.withinTarget,
+                              MealCheckStatus.overTarget => strings.overBy(
+                                result.overByCalories!.ceil(),
+                              ),
+                              MealCheckStatus.targetNotSet => strings.text(
+                                'Set a daily calorie target first.',
+                                'حدّد هدف السعرات اليومي أولاً.',
+                              ),
+                            };
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${strings.todayAfterMeal} · ${result.projectedCalories.toStringAsFixed(1)} ${strings.kcal}',
+                                ),
+                                Text(
+                                  status,
+                                  style: TextStyle(
+                                    color:
+                                        result.status ==
+                                            MealCheckStatus.overTarget
+                                        ? Theme.of(context).colorScheme.error
+                                        : null,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _busy ? null : _save,
+                child: Text(
+                  check?.value?.status == MealCheckStatus.overTarget
+                      ? strings.saveAnyway
+                      : strings.saveMeal,
+                ),
               ),
             ],
-            selected: {_mode},
-            onSelectionChanged: _busy
-                ? null
-                : (value) {
-                    setState(() => _mode = value.first);
-                  },
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'What are you eating?',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            enabled: !_busy,
-            maxLength: 300,
-            minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: '100 g cooked rice, 150 g chicken breast',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) {
-              setState(() {
-                _preview = null;
-                _error = null;
-              });
-            },
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<MealType>(
-            initialValue: _type,
-            decoration: const InputDecoration(labelText: 'Meal type'),
-            items: MealType.values.map((type) {
-              return DropdownMenuItem(value: type, child: Text(type.name));
-            }).toList(),
-            onChanged: _busy
-                ? null
-                : (value) {
-                    if (value != null) {
-                      setState(() {
-                        _type = value;
-                        _preview = null;
-                      });
-                    }
-                  },
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _busy || _controller.text.trim().isEmpty
-                ? null
-                : _calculate,
-            child: const Text('Calculate nutrition'),
-          ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          if (meal != null && totals != null) ...[
             const SizedBox(height: 20),
-            Text('Meal preview', style: Theme.of(context).textTheme.titleLarge),
-            for (final item in meal.items)
-              Card(
-                child: ListTile(
-                  title: Text(item.name),
-                  subtitle: Text('${item.amount} ${item.unit}'),
-                  trailing: Text('${item.nutrients.calories.round()} kcal'),
-                ),
-              ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${totals.calories.round()} kcal',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    Text('Protein: ${totals.proteinG.toStringAsFixed(1)} g'),
-                    Text('Carbs: ${totals.carbsG.toStringAsFixed(1)} g'),
-                    Text('Fat: ${totals.fatG.toStringAsFixed(1)} g'),
-                    if (_mode == MealFlowMode.check && check != null) ...[
-                      const Divider(),
-                      check.when(
-                        loading: () => const CircularProgressIndicator(),
-                        error: (_, _) => const Text('Unable to check target'),
-                        data: (result) => Text(
-                          result.message,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: Text(
-                _mode == MealFlowMode.check ? 'Save anyway' : 'Save meal',
-              ),
-            ),
+            Text(strings.valuesEstimates, textAlign: TextAlign.center),
           ],
-          const SizedBox(height: 20),
-          const Text(
-            'Nutrition values are estimates.',
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
   }

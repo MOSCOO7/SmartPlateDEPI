@@ -8,7 +8,7 @@ import '../../app/app_strings.dart';
 import '../../app/app_theme.dart';
 import '../../app/app_typography.dart';
 import '../../app/number_format.dart';
-import '../../data/mock_smartplate_data.dart';
+import '../../logic/services/nutrition_reports_service.dart';
 import '../../widgets/app_segmented.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/charts.dart';
@@ -20,8 +20,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
     required this.appearanceMode,
     required this.onLocaleChanged,
     required this.onAppearanceModeChanged,
-    this.userName,
-    this.onUserNameChanged,
+    this.onSignOut,
     this.onEditProfile,
     super.key,
   });
@@ -30,8 +29,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
   final AppAppearanceMode appearanceMode;
   final ValueChanged<Locale> onLocaleChanged;
   final ValueChanged<AppAppearanceMode> onAppearanceModeChanged;
-  final String? userName;
-  final ValueChanged<String>? onUserNameChanged;
+  final VoidCallback? onSignOut;
   final VoidCallback? onEditProfile;
 
   @override
@@ -63,7 +61,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ref.invalidate(weeklyReportProvider);
             ref.invalidate(monthlyReportProvider);
           },
-          child: const Text('Retry loading reports'),
+          child: Text(
+            strings.text('Retry loading reports', 'أعد تحميل التقارير'),
+          ),
         ),
       );
     }
@@ -76,49 +76,58 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final report = reportState.requireValue;
     final target = report.target;
 
-    final name = profile?.displayName ?? 'User';
-
-    final proteinEnergy = report.totals.proteinG * 4;
-    final carbsEnergy = report.totals.carbsG * 4;
-    final fatEnergy = report.totals.fatG * 9;
-
-    final macroEnergy = proteinEnergy + carbsEnergy + fatEnergy;
-
-    final proteinPercent = macroEnergy > 0
-        ? (proteinEnergy / macroEnergy * 100).round()
-        : 0;
-
-    final carbsPercent = macroEnergy > 0
-        ? (carbsEnergy / macroEnergy * 100).round()
-        : 0;
-
-    final fatPercent = macroEnergy > 0
-        ? 100 - proteinPercent - carbsPercent
-        : 0;
-
-    final macros = MockMacroSplit(
-      proteinPercent: proteinPercent,
-      carbsPercent: carbsPercent,
-      fatPercent: fatPercent,
-      calories: report.totals.calories.round(),
+    final name = profile?.displayName ?? strings.text('User', 'المستخدم');
+    final macroEnergy = [
+      report.totals.proteinG * 4,
+      report.totals.carbsG * 4,
+      report.totals.fatG * 9,
+    ];
+    final totalEnergy = macroEnergy.fold<double>(
+      0,
+      (sum, energy) => sum + energy,
     );
-
-    final overview = MockWeeklyOverview(
-      averageCalories: report.averageDailyCalories.round(),
-      targetCalories: target?.round() ?? 0,
-      underTarget: 0,
-      daysOnTrack: report.daysWithinTarget ?? 0,
-      totalDays: report.totalDays,
-      points: report.entries.map((entry) {
-        final label = '${entry.date.day}/${entry.date.month}';
-
-        return MockChartPoint(
-          labelEn: label,
-          labelAr: label,
-          calories: entry.calories.round(),
+    final percentages = [0, 0, 0];
+    if (totalEnergy > 0) {
+      final shares = macroEnergy
+          .map((energy) => energy / totalEnergy * 100)
+          .toList();
+      final remainderOrder = [0, 1, 2];
+      for (final i in remainderOrder) {
+        percentages[i] = shares[i].floor();
+      }
+      remainderOrder.sort((a, b) {
+        final byRemainder = (shares[b] - percentages[b]).compareTo(
+          shares[a] - percentages[a],
         );
-      }).toList(),
-    );
+        return byRemainder == 0 ? a.compareTo(b) : byRemainder;
+      });
+      final remaining = 100 - percentages.reduce((a, b) => a + b);
+      for (var i = 0; i < remaining; i++) {
+        percentages[remainderOrder[i]]++;
+      }
+    }
+    final dateFormat = MaterialLocalizations.of(context);
+    final average = report.averageLoggedCalories;
+    final daysAboveTarget = report.daysAboveTarget;
+    final daysWithinTarget = report.daysWithinTarget;
+    final trend = switch (report.trend) {
+      ReportTrend.improving => strings.text(
+        'Logged days are closer to target',
+        'الأيام المسجلة أقرب إلى الهدف',
+      ),
+      ReportTrend.worsening => strings.text(
+        'Logged days are farther from target',
+        'الأيام المسجلة أبعد عن الهدف',
+      ),
+      ReportTrend.stable => strings.text(
+        'Logged-day trend is stable',
+        'اتجاه الأيام المسجلة مستقر',
+      ),
+      ReportTrend.insufficientData => strings.text(
+        'Insufficient data for a trend',
+        'البيانات غير كافية لتحديد الاتجاه',
+      ),
+    };
 
     final chartCard = SmartPlateCard(
       child: Column(
@@ -134,7 +143,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ),
               Text(
-                strings.targetLine(formatThousands(overview.targetCalories)),
+                target == null
+                    ? strings.notSet
+                    : strings.targetLine(formatThousands(target)),
                 style: Theme.of(context).textTheme.labelSmall
                     ?.copyWith(color: colors.textTertiary),
               ),
@@ -142,19 +153,33 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           WeeklyBarChart(
-            target: overview.targetCalories,
-            targetLabel: strings.targetLine(
-              formatThousands(overview.targetCalories),
+            key: ValueKey(_range),
+            target: target?.round(),
+            targetLabel: target == null
+                ? strings.notSet
+                : strings.targetLine(formatThousands(target)),
+            unloggedLabel: strings.text(
+              'No meals logged',
+              'لا توجد وجبات مسجلة',
             ),
-            highlightIndex: overview.points.length - 1,
+            highlightIndex: report.entries.length - 1,
             points: [
-              for (final point in overview.points)
+              for (final entry in report.entries)
                 ChartPoint(
-                  label: point.label(strings.isArabic),
-                  value: point.calories,
+                  label: dateFormat.formatShortDate(entry.date),
+                  axisLabel: dateFormat.formatDecimal(entry.date.day),
+                  value: entry.chartY?.round(),
                 ),
             ],
           ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            strings.text(
+              'Gaps indicate days without meal logs.',
+              'تشير الفراغات إلى أيام بلا وجبات مسجّلة.',
+            ),
+          ),
+          Text(trend),
         ],
       ),
     );
@@ -167,12 +192,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: 12),
           Text(
             profile?.weightKg == null
-                ? 'Not recorded'
-                : '${profile!.weightKg} kg',
+                ? strings.text('Not recorded', 'غير مسجّل')
+                : '${profile!.weightKg} ${strings.text('kg', 'كجم')}',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          const SizedBox(height: 8),
-          const Text('Weight history is not available yet.'),
         ],
       ),
     );
@@ -189,11 +212,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           Row(
             children: [
               MacroDonut(
-                proteinPercent: macros.proteinPercent,
-                carbsPercent: macros.carbsPercent,
-                fatPercent: macros.fatPercent,
+                proteinPercent: percentages[0],
+                carbsPercent: percentages[1],
+                fatPercent: percentages[2],
                 size: 92,
-                centerText: '${macros.calories}',
+                centerText: '${report.totals.calories.round()}',
                 centerSubtext: strings.kcal,
               ),
               const SizedBox(width: AppSpacing.lg),
@@ -202,19 +225,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   children: [
                     _MacroLegendRow(
                       label: strings.protein,
-                      percent: macros.proteinPercent,
+                      percent: percentages[0],
                       color: colors.protein,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     _MacroLegendRow(
                       label: strings.carbs,
-                      percent: macros.carbsPercent,
+                      percent: percentages[1],
                       color: colors.carbs,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     _MacroLegendRow(
                       label: strings.fat,
-                      percent: macros.fatPercent,
+                      percent: percentages[2],
                       color: colors.fat,
                     ),
                   ],
@@ -226,234 +249,265 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ),
     );
 
-    return SingleChildScrollView(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        horizontal,
-        AppSpacing.md,
-        horizontal,
-        wide ? AppSpacing.xxl : AppSpacing.xxl + 88,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1060),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(
-                eyebrow: _range == 'week' ? 'Last 7 days' : 'Last 30 days',
-                title: strings.reports,
-                trailing: widget.onEditProfile == null
-                    ? null
-                    : TextButton.icon(
-                        onPressed: widget.onEditProfile,
-                        icon: const Icon(Icons.edit_outlined, size: 17),
-                        label: Text(strings.edit),
-                      ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              SmartPlateCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    Text('Goal: ${profile?.goal?.name ?? "Not set"}'),
-                    Text(
-                      target == null
-                          ? 'Calorie target not set'
-                          : 'Daily target: ${target.round()} kcal',
-                    ),
-                    Text(
-                      'Restrictions: ${profile?.restrictions.join(", ") ?? ""}',
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: AppSegmented<String>(
-                  options: [
-                    AppSegmentOption(value: 'week', label: strings.week),
-                    AppSegmentOption(value: 'month', label: strings.month),
-                  ],
-                  selected: _range,
-                  onChanged: (value) => setState(() => _range = value),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: SmartPlateCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              strings.dailyAverage,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textTertiary),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              '${formatThousands(overview.averageCalories)} ${strings.kcal}',
-                              style: AppTypography.tabular(
-                                Theme.of(context).textTheme.headlineMedium!
-                                    .copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              '${report.loggedDays} logged days',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: colors.statusOnTrackForeground,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ],
+    final meals = mealsForRangeProvider((
+      start: report.startDate,
+      end: report.endDate,
+    ));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(meals);
+        try {
+          await ref.read(meals.future);
+        } catch (_) {
+          // The report renders provider errors with a retry action.
+        }
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          horizontal,
+          AppSpacing.md,
+          horizontal,
+          wide ? AppSpacing.xxl : AppSpacing.xxl + 88,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1060),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PageHeader(
+                  eyebrow:
+                      '${dateFormat.formatShortDate(report.startDate)} – ${dateFormat.formatShortDate(report.endDate)}',
+                  title: strings.reports,
+                  trailing: widget.onEditProfile == null
+                      ? null
+                      : TextButton.icon(
+                          onPressed: widget.onEditProfile,
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: Text(strings.edit),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: SmartPlateCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              strings.withinTarget,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textTertiary),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              target == null
-                                  ? 'Not set'
-                                  : '${overview.daysOnTrack} / ${report.loggedDays}',
-                              style: AppTypography.tabular(
-                                Theme.of(context).textTheme.headlineMedium!
-                                    .copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Row(
-                              children: [
-                                for (
-                                  var i = 0;
-                                  i < overview.totalDays && i < 7;
-                                  i++
-                                )
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    margin: const EdgeInsetsDirectional.only(
-                                      end: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: i < overview.daysOnTrack
-                                          ? AppChrome.mint
-                                          : colors.progressTrack,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              chartCard,
-              const SizedBox(height: AppSpacing.md),
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: weightCard),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: macroCard),
-                  ],
-                )
-              else ...[
-                weightCard,
+                const SizedBox(height: AppSpacing.xl),
+                SmartPlateCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      Text(switch (profile?.goal?.name) {
+                        'lose' => strings.loseWeight,
+                        'maintain' => strings.text(
+                          'Maintain weight',
+                          'الحفاظ على الوزن',
+                        ),
+                        'gain' => strings.text('Gain weight', 'زيادة الوزن'),
+                        _ => strings.notSet,
+                      }),
+                      Text(
+                        target == null
+                            ? strings.text(
+                                'Calorie target not set',
+                                'هدف السعرات غير محدد',
+                              )
+                            : strings.kcalPerDay(formatThousands(target)),
+                      ),
+                      if (profile?.restrictions.isNotEmpty == true)
+                        Text(
+                          profile!.restrictions
+                              .map(strings.restrictionLabel)
+                              .join(', '),
+                        ),
+                      if (widget.onSignOut != null)
+                        TextButton.icon(
+                          onPressed: widget.onSignOut,
+                          icon: const Icon(Icons.logout),
+                          label: Text(strings.signOut),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppSegmented<String>(
+                    options: [
+                      AppSegmentOption(value: 'week', label: strings.week),
+                      AppSegmentOption(value: 'month', label: strings.month),
+                    ],
+                    selected: _range,
+                    onChanged: (value) => setState(() => _range = value),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
-                macroCard,
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SmartPlateCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                strings.text(
+                                  'Average on logged days',
+                                  'متوسط الأيام المسجّلة',
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textTertiary),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                average == null
+                                    ? '—'
+                                    : '${formatThousands(average)} ${strings.kcal}',
+                                style: AppTypography.tabular(
+                                  Theme.of(context).textTheme.headlineMedium!
+                                      .copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                strings.text(
+                                  '${report.loggedDays} of ${report.totalDays} days logged',
+                                  'تم تسجيل ${report.loggedDays} من ${report.totalDays} أيام',
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: colors.statusOnTrackForeground,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: SmartPlateCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                strings.withinTarget,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textTertiary),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                daysWithinTarget == null ||
+                                        report.loggedDays == 0
+                                    ? '—'
+                                    : '$daysWithinTarget / ${report.loggedDays}',
+                                style: AppTypography.tabular(
+                                  Theme.of(context).textTheme.headlineMedium!
+                                      .copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              if (daysAboveTarget != null &&
+                                  report.loggedDays > 0)
+                                Text(
+                                  strings.text(
+                                    '$daysAboveTarget days above target',
+                                    '$daysAboveTarget أيام فوق الهدف',
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                chartCard,
+                const SizedBox(height: AppSpacing.md),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: weightCard),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: macroCard),
+                    ],
+                  )
+                else ...[
+                  weightCard,
+                  const SizedBox(height: AppSpacing.md),
+                  macroCard,
+                ],
+                const SizedBox(height: AppSpacing.xxl),
+                SectionHeading(strings.settings),
+                const SizedBox(height: AppSpacing.md),
+                SmartPlateCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        strings.language,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppSegmented<String>(
+                        expanded: true,
+                        options: const [
+                          AppSegmentOption(value: 'en', label: 'English'),
+                          AppSegmentOption(value: 'ar', label: 'العربية'),
+                        ],
+                        selected: widget.locale.languageCode,
+                        onChanged: (value) =>
+                            widget.onLocaleChanged(Locale(value)),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        strings.appearance,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppSegmented<AppAppearanceMode>(
+                        expanded: true,
+                        options: [
+                          AppSegmentOption(
+                            value: AppAppearanceMode.light,
+                            label: strings.light,
+                          ),
+                          AppSegmentOption(
+                            value: AppAppearanceMode.dark,
+                            label: strings.dark,
+                          ),
+                          AppSegmentOption(
+                            value: AppAppearanceMode.oled,
+                            label: strings.oled,
+                          ),
+                          AppSegmentOption(
+                            value: AppAppearanceMode.system,
+                            label: strings.system,
+                          ),
+                        ],
+                        selected: widget.appearanceMode,
+                        onChanged: widget.onAppearanceModeChanged,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const ApiKeySettingsCard(),
+                const SizedBox(height: AppSpacing.lg),
+                const Center(child: BrandLogo(height: 26)),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  strings.appSlogan,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.textTertiary,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: strings.isArabic ? 0 : 0.8,
+                  ),
+                ),
               ],
-              const SizedBox(height: AppSpacing.xxl),
-              SectionHeading(strings.settings),
-              const SizedBox(height: AppSpacing.md),
-              SmartPlateCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      strings.language,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppSegmented<String>(
-                      expanded: true,
-                      options: const [
-                        AppSegmentOption(value: 'en', label: 'English'),
-                        AppSegmentOption(value: 'ar', label: 'العربية'),
-                      ],
-                      selected: widget.locale.languageCode,
-                      onChanged: (value) =>
-                          widget.onLocaleChanged(Locale(value)),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      strings.appearance,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppSegmented<AppAppearanceMode>(
-                      expanded: true,
-                      options: [
-                        AppSegmentOption(
-                          value: AppAppearanceMode.light,
-                          label: strings.light,
-                        ),
-                        AppSegmentOption(
-                          value: AppAppearanceMode.dark,
-                          label: strings.dark,
-                        ),
-                        AppSegmentOption(
-                          value: AppAppearanceMode.oled,
-                          label: strings.oled,
-                        ),
-                        AppSegmentOption(
-                          value: AppAppearanceMode.system,
-                          label: strings.system,
-                        ),
-                      ],
-                      selected: widget.appearanceMode,
-                      onChanged: widget.onAppearanceModeChanged,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const ApiKeySettingsCard(),
-              const SizedBox(height: AppSpacing.lg),
-              const Center(child: BrandLogo(height: 26)),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                strings.appSlogan,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colors.textTertiary,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: strings.isArabic ? 0 : 0.8,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

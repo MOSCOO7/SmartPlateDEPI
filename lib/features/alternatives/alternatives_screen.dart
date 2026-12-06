@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ai/wellness_advisor.dart';
+import '../../app/app_strings.dart';
+import '../../logic/network/api_exceptions.dart';
+import '../../widgets/app_segmented.dart';
 import '../../logic/api_key_controller.dart';
 import '../../logic/providers.dart';
 import '../../widgets/smart_plate_card.dart';
@@ -32,14 +35,20 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
   Future<void> _generate() async {
     if (_busy) return;
 
-    final profile = ref.read(profileProvider).value;
+    final strings = AppStrings.of(context);
+    final profile = ref.read(profileProvider).asData?.value;
 
     if (profile == null) {
-      setState(() => _error = 'Complete your profile first.');
+      setState(
+        () => _error = strings.text(
+          'Complete your profile first.',
+          'أكمل ملفك الشخصي أولاً.',
+        ),
+      );
       return;
     }
 
-    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final arabic = strings.isArabic;
 
     setState(() {
       _busy = true;
@@ -54,7 +63,10 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
 
       if (!hasKey) {
         setState(() {
-          _error = 'Add your Gemini API key in Settings first.';
+          _error = strings.text(
+            'Add your Gemini API key in Settings first.',
+            'أضف مفتاح Gemini في الإعدادات أولاً.',
+          );
         });
         return;
       }
@@ -69,13 +81,23 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
           );
 
       if (mounted) {
-        setState(() => _advice = advice);
+        setState(() {
+          if (advice.stop == null) {
+            _advice = advice;
+          } else {
+            _error = advice.text;
+          }
+        });
       }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = strings.apiError(error));
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error =
-              'Unable to generate advice. Check your API key and connection.';
+          _error = strings.text(
+            'Unable to generate advice. Try again.',
+            'تعذّر توليد الاقتراح. حاول مجدداً.',
+          );
         });
       }
     } finally {
@@ -87,42 +109,50 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(profileProvider).value;
+    final strings = AppStrings.of(context);
+    final profile = ref.watch(profileProvider).asData?.value;
     final advice = _advice;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
-        Text(
-          'Healthy alternatives',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
+        PageHeader(title: strings.swapsTitle, eyebrow: strings.swaps),
         const SizedBox(height: 20),
-        SegmentedButton<AdviceKind>(
-          segments: const [
-            ButtonSegment(value: AdviceKind.snackSwap, label: Text('Swaps')),
-            ButtonSegment(value: AdviceKind.recipe, label: Text('Recipes')),
-            ButtonSegment(value: AdviceKind.dailyTip, label: Text('Tips')),
+        AppSegmented<AdviceKind>(
+          options: [
+            AppSegmentOption(
+              value: AdviceKind.snackSwap,
+              label: strings.snackSwaps,
+            ),
+            AppSegmentOption(
+              value: AdviceKind.recipe,
+              label: strings.lighterRecipes,
+            ),
+            AppSegmentOption(
+              value: AdviceKind.dailyTip,
+              label: strings.text('Tips', 'نصائح'),
+            ),
           ],
-          selected: {_kind},
-          onSelectionChanged: _busy
-              ? null
-              : (value) {
-                  setState(() {
-                    _kind = value.first;
-                    _advice = null;
-                    _error = null;
-                  });
-                },
+          selected: _kind,
+          expanded: true,
+          onChanged: (value) {
+            if (_busy) return;
+            setState(() {
+              _kind = value;
+              _advice = null;
+              _error = null;
+            });
+          },
         ),
         const SizedBox(height: 20),
-        SmartPlateCard(
-          child: Text(
-            'Dietary preferences: '
-            '${profile?.restrictions.join(", ") ?? "Not set"}',
+        if (profile?.restrictions.isNotEmpty == true) ...[
+          SmartPlateCard(
+            child: Text(
+              profile!.restrictions.map(strings.restrictionLabel).join(', '),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
         TextField(
           controller: _controller,
           enabled: !_busy,
@@ -131,8 +161,14 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
             hintText: _kind == AdviceKind.snackSwap
-                ? 'What snack would you like to replace?'
-                : 'What would you like help with?',
+                ? strings.text(
+                    'What snack would you like to replace?',
+                    'ما الوجبة الخفيفة التي تريد استبدالها؟',
+                  )
+                : strings.text(
+                    'What would you like help with?',
+                    'بماذا تريد المساعدة؟',
+                  ),
           ),
           onChanged: (_) {
             setState(() {
@@ -145,7 +181,7 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
         FilledButton.icon(
           onPressed: _busy ? null : _generate,
           icon: const Icon(Icons.auto_awesome),
-          label: const Text('Generate suggestion'),
+          label: Text(strings.text('Generate suggestion', 'اقترح خياراً')),
         ),
         if (_busy)
           const Padding(
@@ -169,13 +205,13 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
                 Text(advice.text),
                 if (advice.ingredients.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text('Ingredients'),
+                  Text(strings.text('Ingredients', 'المكوّنات')),
                   for (final ingredient in advice.ingredients)
                     Text('- $ingredient'),
                 ],
                 if (advice.steps.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text('Instructions'),
+                  Text(strings.text('Instructions', 'طريقة التحضير')),
                   for (var i = 0; i < advice.steps.length; i++)
                     Text('${i + 1}. ${advice.steps[i]}'),
                 ],
@@ -186,13 +222,10 @@ class _AlternativesScreenState extends ConsumerState<AlternativesScreen> {
         const SizedBox(height: 20),
         OutlinedButton(
           onPressed: widget.onOpenMeal,
-          child: const Text('Log a meal'),
+          child: Text(strings.logAMeal),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'General wellness suggestions, not medical advice.',
-          textAlign: TextAlign.center,
-        ),
+        Text(strings.generalWellnessDisclaimer, textAlign: TextAlign.center),
       ],
     );
   }

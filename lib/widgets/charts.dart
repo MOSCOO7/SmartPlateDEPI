@@ -5,10 +5,15 @@ import 'package:flutter/material.dart';
 import '../app/app_theme.dart';
 
 class ChartPoint {
-  const ChartPoint({required this.label, required this.value});
+  const ChartPoint({
+    required this.label,
+    required this.axisLabel,
+    required this.value,
+  });
 
   final String label;
-  final int value;
+  final String axisLabel;
+  final int? value;
 }
 
 class WeeklyBarChart extends StatelessWidget {
@@ -16,14 +21,16 @@ class WeeklyBarChart extends StatelessWidget {
     required this.points,
     required this.target,
     required this.targetLabel,
+    required this.unloggedLabel,
     this.height = 150,
     this.highlightIndex = -1,
     super.key,
   });
 
   final List<ChartPoint> points;
-  final int target;
+  final int? target;
   final String targetLabel;
+  final String unloggedLabel;
   final double height;
   final int highlightIndex;
 
@@ -33,122 +40,153 @@ class WeeklyBarChart extends StatelessWidget {
     if (points.isEmpty) return const SizedBox.shrink();
 
     final maxValue = [
-      target.toDouble(),
-      ...points.map((p) => p.value.toDouble()),
+      1.0,
+      target?.toDouble() ?? 0,
+      ...points.map((p) => p.value?.toDouble() ?? 0),
     ].reduce(math.max);
     final scale = maxValue * 1.18;
-    final targetY = height * (1 - target / scale);
+    final targetY = height * (1 - (target ?? 0) / scale);
+    final labelStep = points.length > 10 ? 3 : 1;
 
     return Semantics(
       label:
           '$targetLabel. '
-          '${points.map((p) => '${p.label} ${p.value}').join(', ')}',
-      child: Column(
-        children: [
-          SizedBox(
-            height: height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: targetY,
-                  height: 1,
-                  child: CustomPaint(
-                    painter: _DashedLinePainter(color: colors.textTertiary),
-                  ),
-                ),
-                Positioned(
-                  right: 0,
-                  top: math.max(0, targetY - 24),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.surfacePrimary,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        targetLabel,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.textTertiary,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < points.length; i++)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: 3,
+          '${points.map((p) => '${p.label} ${p.value ?? unloggedLabel}').join(', ')}',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final chartWidth = math.max(
+            constraints.maxWidth,
+            points.length * (labelStep == 1 ? 26.0 : 30.0),
+          );
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: chartWidth,
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: height,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (target != null)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: targetY,
+                            height: 1,
+                            child: CustomPaint(
+                              painter: _DashedLinePainter(
+                                color: colors.textTertiary,
+                              ),
                             ),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: (points[i].value / scale).clamp(
-                                  0.04,
-                                  1,
+                          ),
+                        if (target != null)
+                          Positioned(
+                            right: 0,
+                            top: math.max(0, targetY - 24),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.surfacePrimary,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
                                 ),
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 26,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: i == highlightIndex
-                                        ? AppChrome.mint
-                                        : AppChrome.mint.withValues(
-                                            alpha: 0.34,
-                                          ),
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(8),
-                                      bottom: Radius.circular(4),
-                                    ),
-                                  ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  targetLabel,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.textTertiary,
+                                        fontSize: 10,
+                                      ),
                                 ),
                               ),
                             ),
                           ),
+                        Positioned.fill(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              for (var i = 0; i < points.length; i++)
+                                Expanded(
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsetsDirectional.symmetric(
+                                          horizontal: 3,
+                                        ),
+                                    child: points[i].value == null
+                                        ? null
+                                        : Align(
+                                            alignment: Alignment.bottomCenter,
+                                            child: FractionallySizedBox(
+                                              heightFactor:
+                                                  (points[i].value! / scale)
+                                                      .clamp(0.04, 1),
+                                              child: Container(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      maxWidth: 26,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: i == highlightIndex
+                                                      ? AppChrome.mint
+                                                      : AppChrome.mint
+                                                            .withValues(
+                                                              alpha: 0.34,
+                                                            ),
+                                                  borderRadius:
+                                                      const BorderRadius.vertical(
+                                                        top: Radius.circular(8),
+                                                        bottom: Radius.circular(
+                                                          4,
+                                                        ),
+                                                      ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      for (var i = 0; i < points.length; i++)
+                        Expanded(
+                          child: Text(
+                            i % labelStep == 0 ? points[i].axisLabel : '',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: i == highlightIndex
+                                      ? colors.textAccent
+                                      : colors.textTertiary,
+                                  fontSize: 10.5,
+                                  fontWeight: i == highlightIndex
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                          ),
                         ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              for (var i = 0; i < points.length; i++)
-                Expanded(
-                  child: Text(
-                    points[i].label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: i == highlightIndex
-                          ? colors.textAccent
-                          : colors.textTertiary,
-                      fontSize: 10.5,
-                      fontWeight: i == highlightIndex
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -203,18 +241,14 @@ class MacroDonut extends StatelessWidget {
                 if (centerText != null)
                   Text(
                     centerText!,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                 if (centerSubtext != null)
                   Text(
                     centerSubtext!,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textTertiary,
-                      fontSize: 9.5,
-                    ),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: colors.textTertiary, fontSize: 9.5),
                   ),
               ],
             ),

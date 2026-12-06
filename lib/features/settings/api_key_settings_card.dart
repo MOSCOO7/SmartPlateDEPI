@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ai/api_key_store.dart';
+import '../../ai/api_key_tester.dart';
+import '../../app/app_strings.dart';
 import '../../logic/api_key_controller.dart';
 import '../../widgets/smart_plate_card.dart';
 
@@ -30,12 +33,24 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
       _message = null;
     });
 
+    final strings = AppStrings.of(context);
     try {
       await action();
+    } on KeyFormatException {
+      if (mounted)
+        setState(
+          () => _message = strings.text(
+            'Enter a valid Gemini API key.',
+            'أدخل مفتاح Gemini صالحاً.',
+          ),
+        );
     } catch (_) {
       if (mounted) {
         setState(() {
-          _message = 'Operation failed. Check your key and try again.';
+          _message = strings.text(
+            'Unable to access secure key storage. Try again.',
+            'تعذّر الوصول إلى مخزن المفاتيح الآمن. حاول مجدداً.',
+          );
         });
       }
     } finally {
@@ -47,6 +62,7 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final state = ref.watch(apiKeySettingsProvider);
 
     return SmartPlateCard(
@@ -54,7 +70,12 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => TextButton(
           onPressed: () => ref.invalidate(apiKeySettingsProvider),
-          child: const Text('Retry loading API settings'),
+          child: Text(
+            strings.text(
+              'Retry loading API settings',
+              'أعد تحميل إعدادات المفتاح',
+            ),
+          ),
         ),
         data: (settings) {
           final notifier = ref.read(apiKeySettingsProvider.notifier);
@@ -63,11 +84,14 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Gemini API key',
+                strings.text('Gemini API key', 'مفتاح Gemini'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              Text(settings.maskedKey ?? 'No key saved'),
+              Text(
+                settings.maskedKey ??
+                    strings.text('No key saved', 'لا يوجد مفتاح محفوظ'),
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _controller,
@@ -75,9 +99,12 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
                 autocorrect: false,
                 enableSuggestions: false,
                 enabled: !_busy,
-                decoration: const InputDecoration(
-                  hintText: 'Enter your Gemini API key',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: strings.text(
+                    'Enter your Gemini API key',
+                    'أدخل مفتاح Gemini',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -88,34 +115,77 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
                         await notifier.saveKey(_controller.text);
                         if (!mounted) return;
                         _controller.clear();
-                        setState(() => _message = 'API key saved.');
+                        setState(
+                          () => _message = strings.text(
+                            'API key saved.',
+                            'تم حفظ المفتاح.',
+                          ),
+                        );
                       }),
-                child: const Text('Save key'),
+                child: Text(strings.text('Save key', 'احفظ المفتاح')),
               ),
               OutlinedButton(
                 onPressed: _busy || !settings.hasKey
                     ? null
                     : () => _perform(() async {
-                        await notifier.testKey();
+                        final result = await notifier.testKey();
                         if (mounted) {
                           setState(() {
-                            _message = 'Key test completed.';
+                            _message = result == null
+                                ? strings.text(
+                                    'No key saved',
+                                    'لا يوجد مفتاح محفوظ',
+                                  )
+                                : strings.isArabic
+                                ? result.messageAr()
+                                : result.messageEn();
                           });
                         }
                       }),
-                child: const Text('Test key'),
+                child: Text(strings.text('Test key', 'اختبر المفتاح')),
               ),
               TextButton(
                 onPressed: _busy || !settings.hasKey
                     ? null
                     : () => _perform(() async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          useRootNavigator: false,
+                          builder: (context) => AlertDialog(
+                            title: Text(
+                              strings.text(
+                                'Delete saved key?',
+                                'هل تريد حذف المفتاح؟',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: Text(strings.cancel),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: Text(
+                                  strings.text('Delete key', 'احذف المفتاح'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !mounted) return;
                         await notifier.deleteKey();
                         if (!mounted) return;
                         _controller.clear();
-                        setState(() => _message = 'API key removed.');
+                        setState(
+                          () => _message = strings.text(
+                            'API key removed.',
+                            'تم حذف المفتاح.',
+                          ),
+                        );
                       }),
-                child: const Text('Delete key'),
+                child: Text(strings.text('Delete key', 'احذف المفتاح')),
               ),
+              if (_busy) const LinearProgressIndicator(),
               if (_busy) const LinearProgressIndicator(),
               if (_message != null) Text(_message!),
             ],

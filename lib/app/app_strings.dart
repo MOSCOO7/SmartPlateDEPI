@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../logic/network/api_exceptions.dart';
+
 class AppStrings {
   const AppStrings(this.isArabic);
 
@@ -10,6 +12,27 @@ class AppStrings {
   }
 
   String get appName => 'SmartPlate';
+
+  String text(String english, String arabic) => isArabic ? arabic : english;
+
+  String get signOut => text('Sign out', 'تسجيل الخروج');
+
+  String apiError(ApiException error) {
+    if (!isArabic) return error.message;
+    return switch (error.type) {
+      ApiErrorType.missingAiKey => 'أضف مفتاح Gemini من الإعدادات.',
+      ApiErrorType.invalidAiKey =>
+        'المفتاح غير صالح أو غير مصرح له. راجعه في الإعدادات.',
+      ApiErrorType.secureStorage => 'تعذّر الوصول إلى المفتاح المخزّن.',
+      ApiErrorType.noInternet => 'تعذّر الاتصال. راجع الإنترنت وحاول مجدداً.',
+      ApiErrorType.timeout => 'انتهت مهلة الاتصال. حاول مجدداً.',
+      ApiErrorType.quotaReached => 'تم بلوغ حد الاستخدام. حاول لاحقاً.',
+      ApiErrorType.serverError => 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً.',
+      ApiErrorType.unauthorized => 'رفضت الخدمة الوصول.',
+      ApiErrorType.cancelled => 'تم إلغاء الطلب.',
+      ApiErrorType.unknown => 'تعذّر إكمال طلب الخدمة. حاول لاحقاً.',
+    };
+  }
 
   // Navigation
   String get today => isArabic ? 'اليوم' : 'Today';
@@ -30,6 +53,10 @@ class AppStrings {
   String get close => isArabic ? 'إغلاق' : 'Close';
   String get continueAction => isArabic ? 'متابعة' : 'Continue';
   String get kcal => isArabic ? 'سعرة' : 'kcal';
+  String get grams => text('g', 'جم');
+  String get notSet => text('Not set', 'غير محدد');
+  String mealsLogged(int count) =>
+      text('$count meals logged', '$count وجبات مسجّلة');
   String get kcalUnit => isArabic ? 'سعرة' : 'kcal';
   String get appTagline =>
       isArabic ? 'رفيقك اليومي للعافية' : 'Your daily wellness companion';
@@ -52,8 +79,12 @@ class AppStrings {
       isArabic ? 'الاثنين 30 نوفمبر' : 'Mon 30 Nov';
 
   // Today
-  String greeting(String name) =>
-      isArabic ? 'مساء الخير يا $name' : 'Good evening, $name';
+  String greeting(String name, int hour) {
+    if (hour < 12) return text('Good morning, $name', 'صباح الخير يا $name');
+    if (hour < 18) return text('Good afternoon, $name', 'مساء الخير يا $name');
+    return text('Good evening, $name', 'مساء الخير يا $name');
+  }
+
   String get kcalLeft => isArabic ? 'سعرة متبقية' : 'kcal left';
   String get leftToday => isArabic ? 'متبقية اليوم' : 'left today';
   String get eaten => isArabic ? 'تم تناولها' : 'Eaten';
@@ -74,6 +105,15 @@ class AppStrings {
       ? 'أضف سلطة جانبية على العشاء — الألياف تساعدك على الشعور بالشبع مدة أطول.'
       : 'Add a side salad to dinner - the extra fiber helps you feel full longer.';
   String get wellnessTip => isArabic ? 'نصيحة للعافية' : 'Wellness tip';
+
+  String restrictionLabel(String id) => switch (id) {
+    'vegetarian' => text('Vegetarian', 'نباتي'),
+    'lactose_free' => lactoseFree,
+    'gluten_free' => text('Gluten-free', 'خالٍ من الغلوتين'),
+    'nut_allergy' => text('Nut allergy', 'حساسية المكسرات'),
+    'less_sugar' || 'low_sugar' => text('Low sugar', 'قليل السكر'),
+    _ => id,
+  };
 
   // Macros
   String get protein => isArabic ? 'بروتين' : 'Protein';

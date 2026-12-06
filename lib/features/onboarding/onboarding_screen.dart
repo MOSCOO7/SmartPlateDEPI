@@ -14,19 +14,21 @@ import '../../widgets/app_segmented.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/smart_plate_card.dart';
 
-/// S01 — Onboarding & Setup (3-step layout foundation).
-///
-/// Pure UI scaffold ready for Riverpod/Firebase profile wiring (`m08`).
+/// Creates or updates a calorie profile in three steps.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({
-    required this.locale,
     required this.initialName,
     required this.onLocaleChanged,
     required this.onComplete,
+    this.initialProfile,
+    this.onCancel,
+    this.onSignOut,
     super.key,
   });
 
-  final Locale locale;
+  final model.UserProfile? initialProfile;
+  final VoidCallback? onCancel;
+  final VoidCallback? onSignOut;
   final String initialName;
   final ValueChanged<Locale> onLocaleChanged;
   final ValueChanged<String> onComplete;
@@ -51,7 +53,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialName);
+    final profile = widget.initialProfile;
+    _nameController = TextEditingController(
+      text: profile?.displayName ?? widget.initialName,
+    );
+    _ageController.text =
+        profile?.ageForProfile(DateTime.now())?.toString() ?? '';
+    _heightController.text = profile?.heightCm?.toString() ?? '';
+    _weightController.text = profile?.weightKg?.toString() ?? '';
+    _sex = profile?.sex == 'male' ? 'male' : 'female';
+    _activity = profile?.activityLevel?.name ?? 'light';
+    _goal = profile?.goal?.name ?? 'lose';
+    _acceptedDisclaimer = widget.onCancel != null;
+    _restrictions.addAll(
+      profile?.restrictions.map(
+            (value) => value == 'low_sugar' ? 'less_sugar' : value,
+          ) ??
+          const <String>[],
+    );
   }
 
   @override
@@ -63,10 +82,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
+  String _numericText(TextEditingController controller) {
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    var value = controller.text
+        .trim()
+        .replaceAll('٫', '.')
+        .replaceAll(',', '.');
+    for (var i = 0; i < 10; i++) {
+      value = value.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return value;
+  }
+
   bool get _validBodyProfile {
-    final age = int.tryParse(_ageController.text.trim());
-    final height = double.tryParse(_heightController.text.trim());
-    final weight = double.tryParse(_weightController.text.trim());
+    final age = int.tryParse(_numericText(_ageController));
+    final height = double.tryParse(_numericText(_heightController));
+    final weight = double.tryParse(_numericText(_weightController));
 
     return age != null &&
         age >= 18 &&
@@ -84,9 +116,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     final bmr = calc.calculateBmr(
       sex: sex,
-      weightKg: double.parse(_weightController.text.trim()),
-      heightCm: double.parse(_heightController.text.trim()),
-      age: int.parse(_ageController.text.trim()),
+      weightKg: double.parse(_numericText(_weightController)),
+      heightCm: double.parse(_numericText(_heightController)),
+      age: int.parse(_numericText(_ageController)),
     );
 
     final burn = calc.calculateDailyBurn(
@@ -104,23 +136,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _saveProfile() async {
     if (_saving) return;
 
-    final userId = ref.read(currentUserIdProvider).value;
+    final strings = AppStrings.of(context);
+    final userId = ref.read(currentUserIdProvider).asData?.value;
 
     if (userId == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please sign in first.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            strings.text('Please sign in first.', 'سجّل الدخول أولاً.'),
+          ),
+        ),
+      );
       return;
     }
 
     setState(() => _saving = true);
 
     try {
-      final existing = await ref
-          .read(profileRepositoryProvider)
-          .getProfile(userId);
+      final existing = widget.initialProfile;
 
-      final age = int.parse(_ageController.text.trim());
-      final now = DateTime.now();
+      final age = int.parse(_numericText(_ageController));
 
       final profile = model.UserProfile(
         id: userId,
@@ -128,15 +163,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         email: existing?.email,
         photoUrl: existing?.photoUrl,
         sex: _sex,
-        birthDate: DateTime(now.year - age, now.month, now.day),
-        heightCm: double.parse(_heightController.text.trim()),
-        weightKg: double.parse(_weightController.text.trim()),
+        birthDate: existing?.birthDate,
+        ageYears: age,
+        heightCm: double.parse(_numericText(_heightController)),
+        weightKg: double.parse(_numericText(_weightController)),
         activityLevel: model.ActivityLevel.values.byName(_activity),
         goal: model.Goal.values.byName(_goal),
         dailyCalorieTarget: _calorieTarget.toDouble(),
-        restrictions: _restrictions
-            .map((value) => value == 'low_sugar' ? 'less_sugar' : value)
-            .toList(),
+        restrictions: _restrictions.toList(),
       );
 
       if (!mounted) return;
@@ -150,8 +184,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to save profile. Please try again.'),
+        SnackBar(
+          content: Text(
+            strings.text(
+              'Unable to save profile. Please try again.',
+              'تعذّر حفظ الملف الشخصي. حاول مرة أخرى.',
+            ),
+          ),
         ),
       );
     } finally {
@@ -171,75 +210,91 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final strings = AppStrings.of(context);
     final colors = Theme.of(context).extension<SmartPlateColors>()!;
 
-    return Scaffold(
-      backgroundColor: colors.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.sm,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 48,
-                    child: _step > 0
-                        ? IconButton(
-                            tooltip: strings.backAction,
-                            onPressed: _back,
-                            icon: const Icon(Icons.arrow_back_rounded),
-                          )
-                        : null,
-                  ),
-                  const Spacer(),
-                  AppSegmented<String>(
-                    options: const [
-                      AppSegmentOption(value: 'en', label: 'EN'),
-                      AppSegmentOption(value: 'ar', label: 'العربية'),
-                    ],
-                    selected: widget.locale.languageCode,
-                    onChanged: (value) => widget.onLocaleChanged(Locale(value)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: ListView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      AppSpacing.xl,
-                      AppSpacing.md,
-                      AppSpacing.xl,
-                      AppSpacing.xxl,
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: colors.canvas,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: _step > 0
+                          ? IconButton(
+                              tooltip: strings.backAction,
+                              onPressed: _saving ? null : _back,
+                              icon: const Icon(Icons.arrow_back_rounded),
+                            )
+                          : widget.onCancel == null
+                          ? null
+                          : IconButton(
+                              tooltip: strings.cancel,
+                              onPressed: _saving ? null : widget.onCancel,
+                              icon: const Icon(Icons.close),
+                            ),
                     ),
-                    children: [
-                      EyebrowLabel(strings.stepOf(_step + 1, 3)),
-                      const SizedBox(height: AppSpacing.sm),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                        child: LinearProgressIndicator(
-                          value: (_step + 1) / 3,
-                          minHeight: 6,
-                          color: AppChrome.mint,
-                          backgroundColor: colors.progressTrack,
-                        ),
+                    if (widget.onSignOut != null)
+                      TextButton(
+                        onPressed: _saving ? null : widget.onSignOut,
+                        child: Text(strings.signOut),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-                      if (_step == 0) _buildStepOne(context, strings, colors),
-                      if (_step == 1) _buildStepTwo(context, strings, colors),
-                      if (_step == 2) _buildStepThree(context, strings, colors),
-                    ],
+                    const Spacer(),
+                    AppSegmented<String>(
+                      options: const [
+                        AppSegmentOption(value: 'en', label: 'EN'),
+                        AppSegmentOption(value: 'ar', label: 'العربية'),
+                      ],
+                      selected: Localizations.localeOf(context).languageCode,
+                      onChanged: (value) =>
+                          widget.onLocaleChanged(Locale(value)),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: ListView(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.xl,
+                        AppSpacing.md,
+                        AppSpacing.xl,
+                        AppSpacing.xxl,
+                      ),
+                      children: [
+                        EyebrowLabel(strings.stepOf(_step + 1, 3)),
+                        const SizedBox(height: AppSpacing.sm),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          child: LinearProgressIndicator(
+                            value: (_step + 1) / 3,
+                            minHeight: 6,
+                            color: AppChrome.mint,
+                            backgroundColor: colors.progressTrack,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        if (_step == 0) _buildStepOne(context, strings, colors),
+                        if (_step == 1) _buildStepTwo(context, strings, colors),
+                        if (_step == 2)
+                          _buildStepThree(context, strings, colors),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -265,7 +320,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         const SizedBox(height: AppSpacing.xl),
         Text(
-          strings.onboardingWelcome,
+          widget.onCancel == null
+              ? strings.onboardingWelcome
+              : strings.text('Edit profile', 'تعديل الملف الشخصي'),
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -359,7 +416,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: TextField(
                 controller: _heightController,
                 onChanged: (_) => setState(() {}),
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: strings.isArabic ? 'الطول (سم)' : 'Height (cm)',
                 ),
@@ -368,31 +427,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _weightController,
-                onChanged: (_) => setState(() {}),
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: strings.isArabic ? 'الوزن (كجم)' : 'Weight (kg)',
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: TextField(
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: strings.isArabic
-                      ? 'الوزن المستهدف'
-                      : 'Target (kg)',
-                ),
-              ),
-            ),
-          ],
+        TextField(
+          controller: _weightController,
+          onChanged: (_) => setState(() {}),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: strings.text('Weight (kg)', 'الوزن (كجم)'),
+          ),
         ),
+        if (!_validBodyProfile)
+          Text(
+            strings.text(
+              'Enter an age from 18 to 120 and positive height and weight.',
+              'أدخل عمراً من ١٨ إلى ١٢٠ مع طول ووزن أكبر من صفر.',
+            ),
+          ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(
           onPressed:
@@ -413,9 +462,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     SmartPlateColors colors,
   ) {
     final activities = [
+      ('sedentary', strings.text('Sedentary', 'قليل الحركة')),
       ('light', strings.isArabic ? 'نشاط خفيف' : 'Lightly active'),
       ('moderate', strings.isArabic ? 'نشاط متوسط' : 'Moderately active'),
-      ('active', strings.isArabic ? 'نشاط عالٍ' : 'Very active'),
+      ('active', strings.text('Active', 'نشيط')),
+      ('veryActive', strings.text('Very active', 'نشيط جداً')),
     ];
 
     return Column(
@@ -469,20 +520,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               }
             } catch (_) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please check your body measurements.'),
+                SnackBar(
+                  content: Text(
+                    strings.text(
+                      'Please check your body measurements.',
+                      'راجع قياسات جسمك.',
+                    ),
+                  ),
                 ),
               );
             }
           },
           child: Text(strings.continueAction),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          strings.demoNotice,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: colors.textTertiary),
         ),
       ],
     );
@@ -495,7 +544,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   ) {
     final options = [
       ('lactose_free', strings.isArabic ? 'خالي من اللاكتوز' : 'Lactose-free'),
-      ('low_sugar', strings.isArabic ? 'قليل السكر' : 'Low sugar'),
+      ('less_sugar', strings.isArabic ? 'قليل السكر' : 'Low sugar'),
+      ('nut_allergy', strings.text('Nut allergy', 'حساسية المكسرات')),
       ('vegetarian', strings.isArabic ? 'نباتي' : 'Vegetarian'),
       ('gluten_free', strings.isArabic ? 'خالي من الجلوتين' : 'Gluten-free'),
     ];
@@ -521,15 +571,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               FilterChip(
                 label: Text(opt.$2),
                 selected: _restrictions.contains(opt.$1),
-                onSelected: (selected) {
-                  setState(() {
-                    if (selected) {
-                      _restrictions.add(opt.$1);
-                    } else {
-                      _restrictions.remove(opt.$1);
-                    }
-                  });
-                },
+                onSelected: _saving
+                    ? null
+                    : (selected) {
+                        setState(() {
+                          if (selected) {
+                            _restrictions.add(opt.$1);
+                          } else {
+                            _restrictions.remove(opt.$1);
+                          }
+                        });
+                      },
               ),
           ],
         ),
@@ -575,7 +627,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           onPressed: _saving ? null : _saveProfile,
           child: _saving
               ? const CircularProgressIndicator()
-              : Text(strings.startSmartPlate),
+              : Text(
+                  widget.onCancel == null
+                      ? strings.startSmartPlate
+                      : strings.save,
+                ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(

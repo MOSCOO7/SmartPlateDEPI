@@ -5,6 +5,7 @@ import '../repositories/foods_repository.dart';
 import '../repositories/meals_repository.dart';
 
 typedef ExternalFoodSearch = Future<List<Food>> Function(String query);
+typedef ConfirmFood = Future<Food?> Function(String query, List<Food> choices);
 
 enum MealLoggingErrorKind {
   emptyMeal,
@@ -18,10 +19,15 @@ enum MealLoggingErrorKind {
 }
 
 class MealLoggingException implements Exception {
-  const MealLoggingException(this.kind, this.message);
+  const MealLoggingException(
+    this.kind,
+    this.message, {
+    this.choices = const [],
+  });
 
   final MealLoggingErrorKind kind;
   final String message;
+  final List<Food> choices;
 
   @override
   String toString() => message;
@@ -76,6 +82,7 @@ class MealLoggingService {
       throw MealLoggingException(
         MealLoggingErrorKind.ambiguousFood,
         'Multiple foods match "$query". Please select one.',
+        choices: List.unmodifiable(exact),
       );
     }
 
@@ -85,6 +92,7 @@ class MealLoggingService {
       throw MealLoggingException(
         MealLoggingErrorKind.ambiguousFood,
         'Please confirm the matching food for "$query".',
+        choices: List.unmodifiable(partial),
       );
     }
 
@@ -100,6 +108,7 @@ class MealLoggingService {
         throw MealLoggingException(
           MealLoggingErrorKind.ambiguousFood,
           'Please select an external food result for "$query".',
+          choices: List.unmodifiable(results),
         );
       }
     }
@@ -165,7 +174,10 @@ class MealLoggingService {
     return portion;
   }
 
-  Future<MealItem> buildItem(ParsedFoodItem item) async {
+  Future<MealItem> buildItem(
+    ParsedFoodItem item, {
+    ConfirmFood? confirmFood,
+  }) async {
     if (!item.quantity.isFinite ||
         item.quantity <= 0 ||
         item.quantity > item.unit.maxQuantity) {
@@ -175,7 +187,15 @@ class MealLoggingService {
       );
     }
 
-    final food = await resolveFood(item);
+    late final Food food;
+    try {
+      food = await resolveFood(item);
+    } on MealLoggingException catch (error) {
+      if (confirmFood == null || error.choices.isEmpty) rethrow;
+      final confirmed = await confirmFood(item.food, error.choices);
+      if (confirmed == null || !error.choices.contains(confirmed)) rethrow;
+      food = confirmed;
+    }
     _validateFood(food);
 
     late final MealItem result;
@@ -222,6 +242,7 @@ class MealLoggingService {
     DateTime? eatenAt,
     String id = '',
     MealSource source = MealSource.manual,
+    ConfirmFood? confirmFood,
   }) async {
     if (parsedItems.isEmpty) {
       throw const MealLoggingException(
@@ -233,7 +254,7 @@ class MealLoggingService {
     final items = <MealItem>[];
 
     for (final parsedItem in parsedItems) {
-      items.add(await buildItem(parsedItem));
+      items.add(await buildItem(parsedItem, confirmFood: confirmFood));
     }
 
     final meal = Meal(

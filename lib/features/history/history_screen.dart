@@ -7,14 +7,14 @@ import '../../app/app_strings.dart';
 import '../../app/app_theme.dart';
 import '../../app/app_typography.dart';
 import '../../app/number_format.dart';
-import '../../data/mock_smartplate_data.dart';
+import '../../models/meal.dart';
+import '../../models/food.dart';
+import '../log_meal/meal_details_sheet.dart';
 import '../../widgets/app_segmented.dart';
 import '../../widgets/smart_plate_card.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
-  const HistoryScreen({required this.onOpenMeal, super.key});
-
-  final VoidCallback onOpenMeal;
+  const HistoryScreen({super.key});
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -31,12 +31,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     super.dispose();
   }
 
-  bool _matches(MockMealEntry meal, bool isArabic) {
-    if (_query.trim().isEmpty) return true;
-    final haystack =
-        '${meal.description(isArabic)} ${meal.slotKey} ${meal.time}'
-            .toLowerCase();
-    return haystack.contains(_query.trim().toLowerCase());
+  bool _matches(Meal meal, AppStrings strings) {
+    final query = normalizeArabic(_query.trim().toLowerCase());
+    if (query.isEmpty) return true;
+    final names = [
+      strings.slotLabel(meal.type.name),
+      meal.type.name,
+      for (final item in meal.items) ...[
+        item.name,
+        if (item.nameAr != null) item.nameAr!,
+      ],
+    ];
+    return names.any(
+      (name) => normalizeArabic(name.toLowerCase()).contains(query),
+    );
   }
 
   @override
@@ -78,12 +86,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       onChanged: (value) => setState(() => _range = value),
     );
 
-    final now = DateTime.now();
-    final end = DateTime(now.year, now.month, now.day);
+    final end = ref.watch(reportDateProvider);
     final start = DateTime(
-      now.year,
-      now.month,
-      now.day - (_range == 'week' ? 6 : 0),
+      end.year,
+      end.month,
+      end.day - (_range == 'week' ? 6 : 0),
     );
 
     final provider = mealsForRangeProvider((start: start, end: end));
@@ -94,7 +101,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       return Center(
         child: FilledButton(
           onPressed: () => ref.invalidate(provider),
-          child: const Text('Retry loading history'),
+          child: Text(strings.text('Retry loading history', 'أعد تحميل السجل')),
         ),
       );
     }
@@ -104,7 +111,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
 
     final records = state.requireValue;
-    final visibleDays = <MockDayLog>[];
+    final visibleDays =
+        <({DateTime date, int totalCalories, List<Meal> meals})>[];
 
     for (var offset = 0; offset < (_range == 'week' ? 7 : 1); offset++) {
       final date = DateTime(end.year, end.month, end.day - offset);
@@ -117,44 +125,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       }).toList();
 
       final entries = dailyMeals
-          .map((meal) {
-            return MockMealEntry(
-              slotKey: meal.type.name,
-              time: TimeOfDay.fromDateTime(meal.eatenAt.toLocal())
-                  .format(context),
-              descriptionEn: meal.items.map((i) => i.name).join(', '),
-              descriptionAr: meal.items
-                  .map((i) => i.nameAr ?? i.name)
-                  .join(', '),
-              calories: meal.totals.calories.round(),
-              proteinG: meal.totals.proteinG.round(),
-              carbsG: meal.totals.carbsG.round(),
-              fatG: meal.totals.fatG.round(),
-            );
-          })
-          .where((meal) => _matches(meal, strings.isArabic))
+          .where((meal) => _matches(meal, strings))
           .toList();
-
       if (entries.isEmpty) continue;
 
-      final label = MaterialLocalizations.of(context).formatFullDate(date);
-
-      visibleDays.add(
-        MockDayLog(
-          dateLabelEn: label,
-          dateLabelAr: label,
-          totalCalories: dailyMeals
-              .fold<double>(0, (sum, meal) => sum + meal.totals.calories)
-              .round(),
-          meals: entries,
-        ),
-      );
+      visibleDays.add((
+        date: date,
+        totalCalories: dailyMeals
+            .fold<double>(0, (sum, meal) => sum + meal.totals.calories)
+            .round(),
+        meals: entries,
+      ));
     }
 
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(provider);
-        await ref.read(provider.future);
+        try {
+          await ref.read(provider.future);
+        } catch (_) {
+          // The provider error is shown with a retry action.
+        }
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -171,7 +162,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 PageHeader(
-                  eyebrow: '${records.length} meals logged',
+                  eyebrow: strings.mealsLogged(records.length),
                   title: strings.history,
                 ),
                 const SizedBox(height: AppSpacing.xl),
@@ -214,11 +205,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   )
                 else
                   for (var index = 0; index < visibleDays.length; index++) ...[
-                    _DaySection(
-                      day: visibleDays[index],
-                      strings: strings,
-                      onOpenMeal: widget.onOpenMeal,
-                    ),
+                    _DaySection(day: visibleDays[index], strings: strings),
                     if (index < visibleDays.length - 1)
                       const SizedBox(height: AppSpacing.xl),
                   ],
@@ -239,15 +226,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _DaySection extends StatelessWidget {
-  const _DaySection({
-    required this.day,
-    required this.strings,
-    required this.onOpenMeal,
-  });
+  const _DaySection({required this.day, required this.strings});
 
-  final MockDayLog day;
+  final ({DateTime date, int totalCalories, List<Meal> meals}) day;
   final AppStrings strings;
-  final VoidCallback onOpenMeal;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +249,7 @@ class _DaySection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                day.dateLabel(strings.isArabic),
+                MaterialLocalizations.of(context).formatFullDate(day.date),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -295,15 +277,7 @@ class _DaySection extends StatelessWidget {
             mainAxisExtent: 162,
           ),
           itemBuilder: (context, index) {
-            final meal = day.meals[index];
-            if (!meal.logged) {
-              return _MissingMealCard(
-                label: strings.slotLabel(meal.slotKey),
-                action: strings.addDinner,
-                onTap: onOpenMeal,
-              );
-            }
-            return _HistoryMealCard(meal: meal, strings: strings);
+            return _HistoryMealCard(meal: day.meals[index], strings: strings);
           },
         ),
       ],
@@ -314,13 +288,16 @@ class _DaySection extends StatelessWidget {
 class _HistoryMealCard extends StatelessWidget {
   const _HistoryMealCard({required this.meal, required this.strings});
 
-  final MockMealEntry meal;
+  final Meal meal;
   final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<SmartPlateColors>()!;
+    final time = TimeOfDay.fromDateTime(meal.eatenAt.toLocal()).format(context);
+    final totals = meal.totals;
     return SmartPlateCard(
+      onTap: () => showMealDetails(context, meal),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,27 +306,31 @@ class _HistoryMealCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  strings.slotLabel(meal.slotKey),
+                  strings.slotLabel(meal.type.name),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              if (meal.time.isNotEmpty)
-                Text(
-                  meal.time,
-                  style: AppTypography.tabular(
-                    Theme.of(context).textTheme.labelSmall!
-                        .copyWith(color: colors.textTertiary),
-                  ),
+              Text(
+                time,
+                style: AppTypography.tabular(
+                  Theme.of(context).textTheme.labelSmall!
+                      .copyWith(color: colors.textTertiary),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: Text(
-              meal.description(strings.isArabic),
+              meal.items
+                  .map(
+                    (item) =>
+                        strings.isArabic ? item.nameAr ?? item.name : item.name,
+                  )
+                  .join(', '),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall
@@ -358,7 +339,7 @@ class _HistoryMealCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '${formatThousands(meal.calories)} ${strings.kcal}',
+            '${formatThousands(totals.calories)} ${strings.kcal}',
             style: AppTypography.tabular(
               Theme.of(context).textTheme.labelLarge!
                   .copyWith(fontWeight: FontWeight.w700),
@@ -366,7 +347,7 @@ class _HistoryMealCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'P${meal.proteinG} · C${meal.carbsG} · F${meal.fatG}',
+            '${strings.protein} ${totals.proteinG.round()} · ${strings.carbs} ${totals.carbsG.round()} · ${strings.fat} ${totals.fatG.round()}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.tabular(
@@ -375,68 +356,6 @@ class _HistoryMealCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MissingMealCard extends StatelessWidget {
-  const _MissingMealCard({
-    required this.label,
-    required this.action,
-    required this.onTap,
-  });
-
-  final String label;
-  final String action;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SmartPlateColors>()!;
-    return Material(
-      color: colors.statusOnTrackBackground,
-      borderRadius: BorderRadius.circular(AppRadii.card),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: colors.statusOnTrackForeground,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Icon(
-                    Icons.add_circle_outline_rounded,
-                    size: 19,
-                    color: colors.statusOnTrackForeground,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      action,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: colors.statusOnTrackForeground,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
