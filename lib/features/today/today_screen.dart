@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../logic/providers.dart';
 
 import '../../app/app_motion.dart';
 import '../../app/app_strings.dart';
@@ -7,7 +10,7 @@ import '../../app/number_format.dart';
 import '../../data/mock_smartplate_data.dart';
 import '../../widgets/smart_plate_card.dart';
 
-class TodayScreen extends StatelessWidget {
+class TodayScreen extends ConsumerWidget {
   const TodayScreen({
     required this.onLogMeal,
     required this.onCheckMeal,
@@ -22,11 +25,65 @@ class TodayScreen extends StatelessWidget {
   final String? userName;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppStrings.of(context);
-    final profile = MockSmartPlateData.profile;
-    final summary = MockSmartPlateData.todaySummary;
-    final meals = MockSmartPlateData.todayMeals;
+    final profileState = ref.watch(profileProvider);
+    final summaryState = ref.watch(dailyNutritionSummaryProvider);
+    final mealsState = ref.watch(todayMealsProvider);
+
+    if (profileState.hasError || summaryState.hasError || mealsState.hasError) {
+      return Center(
+        child: FilledButton(
+          onPressed: () {
+            ref.invalidate(profileProvider);
+            ref.invalidate(todayMealsProvider);
+          },
+          child: const Text('Retry loading dashboard'),
+        ),
+      );
+    }
+
+    if (profileState.isLoading ||
+        summaryState.isLoading ||
+        mealsState.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final profile = profileState.value;
+    final nutrition = summaryState.requireValue;
+    final records = mealsState.requireValue;
+
+    if (nutrition.target == null) {
+      return const Center(child: Text('Please complete your calorie profile.'));
+    }
+
+    final summary = MockDailySummary(
+      consumedCalories: nutrition.consumedCalories.round(),
+      targetCalories: nutrition.target!.round(),
+      proteinConsumed: nutrition.totals.proteinG.round(),
+      proteinTarget: 0,
+      carbsConsumed: nutrition.totals.carbsG.round(),
+      carbsTarget: 0,
+      fatConsumed: nutrition.totals.fatG.round(),
+      fatTarget: 0,
+      mealsLogged: records.length,
+      mealsTotal: records.length,
+    );
+
+    final meals = records.map((meal) {
+      return MockMealEntry(
+        slotKey: meal.type.name,
+        time: TimeOfDay.fromDateTime(meal.eatenAt.toLocal()).format(context),
+        descriptionEn: meal.items.map((item) => item.name).join(', '),
+        descriptionAr: meal.items
+            .map((item) => item.nameAr ?? item.name)
+            .join(', '),
+        calories: meal.totals.calories.round(),
+        proteinG: meal.totals.proteinG.round(),
+        carbsG: meal.totals.carbsG.round(),
+        fatG: meal.totals.fatG.round(),
+      );
+    }).toList();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -40,9 +97,10 @@ class TodayScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text(
               strings.greeting(
-                userName?.trim().isNotEmpty == true
+                profile?.displayName == null &&
+                        userName?.trim().isNotEmpty == true
                     ? userName!.trim()
-                    : profile.name(strings.isArabic),
+                    : (profile?.displayName ?? 'User'),
               ),
               style: Theme.of(context).textTheme.headlineLarge,
             ),
@@ -102,13 +160,15 @@ class TodayScreen extends StatelessWidget {
                         mealsSection,
                         const SizedBox(height: AppSpacing.lg),
                         Text(
-                          strings.demoNotice,
+                          strings.isArabic
+                              ? 'بياناتك اليومية'
+                              : 'Your daily nutrition data',
                           textAlign: TextAlign.start,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).extension<SmartPlateColors>()!.textTertiary,
+                                color: Theme.of(context)
+                                    .extension<SmartPlateColors>()!
+                                    .textTertiary,
                               ),
                         ),
                       ],
@@ -126,12 +186,14 @@ class TodayScreen extends StatelessWidget {
               tip,
               const SizedBox(height: AppSpacing.lg),
               Text(
-                strings.demoNotice,
+                strings.isArabic
+                    ? 'بياناتك اليومية'
+                    : 'Your daily nutrition data',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).extension<SmartPlateColors>()!.textTertiary,
+                  color: Theme.of(context)
+                      .extension<SmartPlateColors>()!
+                      .textTertiary,
                 ),
               ),
             ],
@@ -141,7 +203,8 @@ class TodayScreen extends StatelessWidget {
         return RefreshIndicator(
           onRefresh: () async {
             AppHaptics.light();
-            await Future<void>.delayed(AppMotion.base);
+            ref.invalidate(profileProvider);
+            ref.invalidate(todayMealsProvider);
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -259,29 +322,56 @@ class _SummaryHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: HeroMacroStat(
-                  label: strings.protein,
-                  consumed: summary.proteinConsumed,
-                  target: summary.proteinTarget,
-                  color: const Color(0xFF4FE0A6),
+                child: Column(
+                  children: [
+                    Text(
+                      strings.protein,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    Text(
+                      '${summary.proteinConsumed} g',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: HeroMacroStat(
-                  label: strings.carbs,
-                  consumed: summary.carbsConsumed,
-                  target: summary.carbsTarget,
-                  color: const Color(0xFFFFB36B),
+                child: Column(
+                  children: [
+                    Text(
+                      strings.carbs,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    Text(
+                      '${summary.carbsConsumed} g',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: HeroMacroStat(
-                  label: strings.fat,
-                  consumed: summary.fatConsumed,
-                  target: summary.fatTarget,
-                  color: const Color(0xFF7DD3FC),
+                child: Column(
+                  children: [
+                    Text(
+                      strings.fat,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    Text(
+                      '${summary.fatConsumed} g',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -441,10 +531,9 @@ class _MealsSection extends StatelessWidget {
           trailing: GestureDetector(
             onTap: onOpenHistory,
             child: Text(
-              strings.loggedOf(summary.mealsLogged, summary.mealsTotal),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+              '${summary.mealsLogged} meals logged',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textTertiary),
             ),
           ),
         ),
@@ -543,10 +632,8 @@ class _MealRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       'P ${meal.proteinG} · C ${meal.carbsG} · F ${meal.fatG}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textTertiary,
-                        fontSize: 11,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.textTertiary, fontSize: 11),
                     ),
                   ],
                 ],
@@ -556,9 +643,8 @@ class _MealRow extends StatelessWidget {
             if (meal.logged)
               Text(
                 '${meal.calories} ${strings.kcal}',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               )
             else
               TextButton(onPressed: onTap, child: Text(strings.addDinner)),

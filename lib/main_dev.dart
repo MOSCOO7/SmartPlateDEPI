@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app_theme.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/today/today_screen.dart';
+import 'features/log_meal/log_meal_sheet.dart';
 import 'logic/providers.dart';
 
 void main() {
@@ -30,6 +32,12 @@ class _DevelopmentAppState extends ConsumerState<DevelopmentApp> {
   Locale _locale = const Locale('en');
   bool _completed = false;
 
+  void _openMeal(BuildContext context, MealFlowMode mode) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LogMealScreen(initialMode: mode)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = _completed ? ref.watch(profileProvider) : null;
@@ -50,26 +58,13 @@ class _DevelopmentAppState extends ConsumerState<DevelopmentApp> {
               },
             )
           : Scaffold(
-              appBar: AppBar(title: const Text('Development Test')),
-              body: Center(
-                child: profile!.when(
-                  loading: () => const CircularProgressIndicator(),
-                  error: (error, _) => Text('Profile error: $error'),
-                  data: (value) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Profile saved successfully'),
-                      Text('Name: ${value?.displayName}'),
-                      Text('Daily target: ${value?.dailyCalorieTarget} kcal'),
-                      Text('Height: ${value?.heightCm} cm'),
-                      Text('Weight: ${value?.weightKg} kg'),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() => _completed = false);
-                        },
-                        child: const Text('Test again'),
-                      ),
-                    ],
+              body: Builder(
+                builder: (context) => SafeArea(
+                  child: TodayScreen(
+                    userName: profile?.value?.displayName,
+                    onLogMeal: () => _openMeal(context, MealFlowMode.log),
+                    onCheckMeal: () => _openMeal(context, MealFlowMode.check),
+                    onOpenHistory: () {},
                   ),
                 ),
               ),
