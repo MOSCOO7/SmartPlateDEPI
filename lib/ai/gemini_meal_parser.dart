@@ -21,9 +21,9 @@ class GeminiMealParser {
             ),
           );
 
-  /// Latest Flash model as of Dec 2026. Check that it's on the free tier
-  /// (ai.google.dev/gemini-api/docs/pricing) before release.
-  static const defaultModel = 'gemini-3.8-flash';
+  /// Cheap and fast. In live testing (docs/networking.md) it parsed meals
+  /// fine, while gemini-3.8-flash returned 503 errors and timeouts.
+  static const defaultModel = 'gemini-3.5-flash-lite';
 
   // No LogInterceptor on purpose: it would print the API key header.
   final Dio _dio;
