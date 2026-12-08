@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/user_profile.dart';
 import '../meal_repository.dart';
 import '../repositories/fake_repositories.dart';
+import '../repositories/custom_foods_repository.dart';
 import '../repositories/foods_repository.dart';
 import '../repositories/profile_repository.dart';
+import 'auth_providers.dart';
+import 'food_lookup_providers.dart';
 
 final useFakeRepositoriesProvider = Provider<bool>((ref) => false);
 
@@ -38,11 +41,16 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 });
 
 final foodsRepositoryProvider = Provider<FoodsRepository>((ref) {
-  if (ref.watch(useFakeRepositoriesProvider)) {
-    return FakeFoodsRepository();
-  }
+  final catalog = ref.watch(useFakeRepositoriesProvider)
+      ? FakeFoodsRepository()
+      : FirestoreFoodsRepository(ref.watch(firestoreProvider));
 
-  return FirestoreFoodsRepository(ref.watch(firestoreProvider));
+  // Adds the user's own foods and recipes to the shared list.
+  return CombinedFoodsRepository(
+    catalog,
+    ref.watch(customFoodsRepositoryProvider),
+    ref.watch(currentUserIdProvider).value,
+  );
 });
 
 final mealRepositoryProvider = Provider<MealsRepository>((ref) {

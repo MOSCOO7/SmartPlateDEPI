@@ -7,3 +7,4 @@ export 'providers/meal_logging_providers.dart';
 export 'providers/daily_nutrition_providers.dart';
 export 'providers/nutrition_reports_providers.dart';
 export 'providers/wellness_providers.dart';
+export 'providers/my_foods_providers.dart';
