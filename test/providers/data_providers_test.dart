@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:smartplate/logic/providers.dart';
+import 'package:smartplate/logic/repositories/custom_foods_repository.dart';
 import 'package:smartplate/logic/repositories/fake_repositories.dart';
 
 void main() {
@@ -35,7 +36,13 @@ void main() {
   });
 
   test('fake mode provides FakeFoodsRepository', () {
-    expect(container.read(foodsRepositoryProvider), isA<FakeFoodsRepository>());
+    // The user's own foods are added on top of the fake shared list.
+    final foods = container.read(foodsRepositoryProvider);
+    expect(foods, isA<CombinedFoodsRepository>());
+    expect(
+      (foods as CombinedFoodsRepository).catalog,
+      isA<FakeFoodsRepository>(),
+    );
   });
 
   test('fake mode provides FakeMealsRepository', () {

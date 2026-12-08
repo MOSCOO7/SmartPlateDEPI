@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../logic/providers.dart';
+import '../my_foods/my_foods_screen.dart';
 import '../settings/api_key_settings_card.dart';
 
 import '../../app/app_strings.dart';
@@ -497,6 +498,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                const MyFoodsCard(),
                 const SizedBox(height: AppSpacing.md),
                 const ApiKeySettingsCard(),
                 const SizedBox(height: AppSpacing.lg),
