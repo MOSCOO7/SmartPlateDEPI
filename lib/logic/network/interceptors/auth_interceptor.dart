@@ -39,10 +39,12 @@ class AuthInterceptor extends Interceptor {
       }
     }
 
-    // Remove existing AI authentication headers.
-    options.headers.removeWhere(
-      (key, value) => key.toLowerCase() == 'x-goog-api-key',
-    );
+    // Remove existing AI authentication headers. Build a new map: with
+    // removeWhere, the key couldn't be added back (3 tests failed).
+    options.headers = {
+      for (final e in options.headers.entries)
+        if (e.key.toLowerCase() != 'x-goog-api-key') e.key: e.value,
+    };
 
     // Never attach the Gemini key to other services.
     if (uri.scheme != 'https' || uri.host != _geminiHost || uri.port != 443) {
