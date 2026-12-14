@@ -530,24 +530,26 @@ class _MealsSection extends StatelessWidget {
   }
 }
 
-class _MealRow extends StatelessWidget {
+class _MealRow extends ConsumerWidget {
   const _MealRow({required this.strings, required this.meal});
 
   final AppStrings strings;
   final Meal meal;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<SmartPlateColors>()!;
     final time = TimeOfDay.fromDateTime(meal.eatenAt.toLocal()).format(context);
     final totals = meal.totals;
+    final canDelete =
+        ref.watch(currentUserIdProvider).value != null && meal.id.isNotEmpty;
     return InkWell(
       onTap: () => showMealDetails(context, meal),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpacing.lg,
           AppSpacing.md,
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.md,
         ),
         child: Row(
@@ -610,6 +612,19 @@ class _MealRow extends StatelessWidget {
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
+            if (canDelete) ...[
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                tooltip: strings.text('Delete meal', 'حذف الوجبة'),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: colors.textTertiary,
+                ),
+                onPressed: () => confirmAndDeleteMeal(context, ref, meal),
+              ),
+            ],
           ],
         ),
       ),

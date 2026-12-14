@@ -414,7 +414,7 @@ void main() {
     );
     expect(tester.widget<TextField>(input).obscureText, isTrue);
     await _tap(tester, _filled('Save key'));
-    expect(find.text('Enter a valid Gemini API key.'), findsOneWidget);
+    expect(find.text('Paste your Gemini API key first.'), findsOneWidget);
     const key = 'AIza-test-placeholder';
     await tester.ensureVisible(input);
     await tester.enterText(input, key);

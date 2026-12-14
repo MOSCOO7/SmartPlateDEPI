@@ -4,13 +4,14 @@ enum AiProvider {
   gemini(
     displayName: 'Google Gemini',
     getKeyUrl: 'https://aistudio.google.com/apikey',
-    keyPrefix: 'AIza',
+    // Older keys start with AIza, newer AI Studio keys with AQ.
+    keyPrefixes: ['AIza', 'AQ.'],
   );
 
   const AiProvider({
     required this.displayName,
     required this.getKeyUrl,
-    this.keyPrefix,
+    this.keyPrefixes = const [],
   });
 
   final String displayName;
@@ -18,8 +19,8 @@ enum AiProvider {
   /// Where the user can create a (free) key.
   final String getKeyUrl;
 
-  /// What keys from this provider usually start with, if known.
-  final String? keyPrefix;
+  /// What keys from this provider start with. Empty: not checked.
+  final List<String> keyPrefixes;
 }
 
 /// Steps shown when an AI feature is used without a key.

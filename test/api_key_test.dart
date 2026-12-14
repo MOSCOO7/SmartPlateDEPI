@@ -64,6 +64,10 @@ void main() {
     test('trims spaces and newlines', () {
       expect(normalizeApiKey(AiProvider.gemini, '  $fakeKey\n'), fakeKey);
     });
+    test('accepts new AI Studio keys that start with AQ.', () {
+      const newKey = 'AQ.FAKE-new-format-key_1234567890abcdefghijklmnopqrs';
+      expect(normalizeApiKey(AiProvider.gemini, newKey), newKey);
+    });
     test('rejects empty, inner spaces and wrong prefix', () {
       Matcher problem(KeyFormatProblem p) => throwsA(
         isA<KeyFormatException>().having((e) => e.problem, 'problem', p),

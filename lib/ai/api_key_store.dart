@@ -47,8 +47,8 @@ String normalizeApiKey(AiProvider provider, String pasted) {
   if (RegExp(r'\s').hasMatch(key)) {
     throw const KeyFormatException(KeyFormatProblem.hasSpaces);
   }
-  final prefix = provider.keyPrefix;
-  if (prefix != null && !key.startsWith(prefix)) {
+  final prefixes = provider.keyPrefixes;
+  if (prefixes.isNotEmpty && !prefixes.any(key.startsWith)) {
     throw const KeyFormatException(KeyFormatProblem.wrongPrefix);
   }
   return key;

@@ -36,14 +36,25 @@ class _ApiKeySettingsCardState extends ConsumerState<ApiKeySettingsCard> {
     final strings = AppStrings.of(context);
     try {
       await action();
-    } on KeyFormatException {
-      if (mounted)
+    } on KeyFormatException catch (e) {
+      if (mounted) {
         setState(
-          () => _message = strings.text(
-            'Enter a valid Gemini API key.',
-            'أدخل مفتاح Gemini صالحاً.',
-          ),
+          () => _message = switch (e.problem) {
+            KeyFormatProblem.empty => strings.text(
+              'Paste your Gemini API key first.',
+              'الصق مفتاح Gemini الأول.',
+            ),
+            KeyFormatProblem.hasSpaces => strings.text(
+              'The key has spaces in it. Copy it again.',
+              'المفتاح فيه مسافات. انسخه تاني.',
+            ),
+            KeyFormatProblem.wrongPrefix => strings.text(
+              'A Gemini key starts with AIza or AQ. Copy it from aistudio.google.com/apikey.',
+              'مفتاح Gemini بيبدأ بـ AIza أو AQ. انسخه من aistudio.google.com/apikey.',
+            ),
+          },
         );
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

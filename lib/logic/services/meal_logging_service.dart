@@ -23,11 +23,15 @@ class MealLoggingException implements Exception {
     this.kind,
     this.message, {
     this.choices = const [],
+    this.failedItem,
+    this.failedFood,
   });
 
   final MealLoggingErrorKind kind;
   final String message;
   final List<Food> choices;
+  final ParsedFoodItem? failedItem;
+  final Food? failedFood;
 
   @override
   String toString() => message;
@@ -191,7 +195,19 @@ class MealLoggingService {
     try {
       food = await resolveFood(item);
     } on MealLoggingException catch (error) {
-      if (confirmFood == null || error.choices.isEmpty) rethrow;
+      if (error.choices.isEmpty) {
+        if (error.kind == MealLoggingErrorKind.foodNotFound &&
+            error.failedItem == null) {
+          throw MealLoggingException(
+            error.kind,
+            error.message,
+            choices: error.choices,
+            failedItem: item,
+          );
+        }
+        rethrow;
+      }
+      if (confirmFood == null) rethrow;
       final confirmed = await confirmFood(item.food, error.choices);
       if (confirmed == null || !error.choices.contains(confirmed)) rethrow;
       food = confirmed;
@@ -205,12 +221,25 @@ class MealLoggingService {
         throw MealLoggingException(
           MealLoggingErrorKind.incompatibleUnit,
           '${food.nameEn} must be measured in ${food.servingUnit}.',
+          failedItem: item,
+          failedFood: food,
         );
       }
 
       result = MealItem.fromFood(food, quantity: item.quantity);
     } else {
-      final portion = _resolvePortion(food, item);
+      final Portion portion;
+      try {
+        portion = _resolvePortion(food, item);
+      } on MealLoggingException catch (error) {
+        throw MealLoggingException(
+          error.kind,
+          error.message,
+          choices: error.choices,
+          failedItem: item,
+          failedFood: food,
+        );
+      }
 
       result = MealItem.fromFood(
         food,
