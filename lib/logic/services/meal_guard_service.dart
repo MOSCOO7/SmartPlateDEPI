@@ -138,12 +138,12 @@ class MealGuardService {
       );
     }
 
-    final targetSignature = _signature(meal);
+    final targetSignature = signature(meal);
     var duplicateCount = 0;
     var hasRapidDuplicate = false;
 
     for (final existing in todayMeals) {
-      if (_signature(existing) != targetSignature) continue;
+      if (signature(existing) != targetSignature) continue;
       duplicateCount++;
       final diff = currentTime.difference(existing.eatenAt.toLocal()).abs();
       if (diff <= duplicateWindow) {
@@ -192,7 +192,8 @@ class MealGuardService {
     return MealGuardResult.allow(projectedCalories: projected);
   }
 
-  String _signature(Meal meal) {
+  /// Two meals with the same foods and amounts have the same signature.
+  static String signature(Meal meal) {
     final parts = meal.items.map((item) {
       final key = (item.foodId != null && item.foodId!.isNotEmpty)
           ? item.foodId!

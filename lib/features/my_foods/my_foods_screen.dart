@@ -181,10 +181,10 @@ class MyFoodsScreen extends ConsumerWidget {
           else if (foods.isEmpty)
             Text(
               strings.text(
-                'Nothing saved yet. After saving, write the name when you '
-                    'log a meal, e.g. "1 serving mum\'s molokhia".',
-                'لسه مفيش حاجة. بعد ما تحفظ، اكتب الاسم وانت بتسجل الوجبة، '
-                    'زي "1 حصة ملوخية ماما".',
+                'Nothing saved yet. After saving, choose it when you log a '
+                    'meal, or write its name, e.g. "1 serving mum\'s molokhia".',
+                'لسه مفيش حاجة. بعد ما تحفظ، اختارها وانت بتسجل الوجبة، '
+                    'أو اكتب الاسم زي "1 حصة ملوخية ماما".',
               ),
             ),
           for (final saved in foods)
